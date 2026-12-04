@@ -63,24 +63,39 @@ function vCats() {
     await DB.deleteCategory(b.dataset.x); await load(); show();
   });
 }
+function codeState(c) {
+  const now = Date.now(), e = c.expiresAt;
+  if (!e) return { cls: c.active ? 'pub' : '', txt: c.active ? 'مفعّل' : 'موقوف', end: 'بدون تاريخ انتهاء (دوس "المدة" وحدد مدة)' };
+  const left = Math.ceil((e - now) / 86400000), when = '<bdi>' + fmtDate(e) + '</bdi>';
+  if (e <= now) return { cls: 'end', txt: 'منتهي', end: 'انتهى في ' + when };
+  if (!c.active) return { cls: '', txt: 'موقوف', end: 'كان هينتهي ' + when };
+  return { cls: 'pub', txt: 'مفعّل', end: 'ينتهي ' + when + ' | باقي <bdi>' + nAr(left) + ' يوم</bdi>' };
+}
 function vSubs() {
   const dev = (id) => Object.values(MEMB).filter(v => v === id).length;
   $('#pane').innerHTML = `<div class="panel"><p class="ui" style="font-size:13px;color:var(--muted)">كل مشترك ليه كود. ابعت الكود له، ولما يكتبه في الموقع بتفتحله الأقسام الحصرية وحفظ الصورة من غير اسم الموقع. عدد الأجهزة بيبان جنب كل كود، ولو لقيت كود اتشارك اوقفه.</p>
-  <label>اسم المشترك (ليك انت بس)</label><div class="row2"><input id="nl" maxlength="60" placeholder="مثال: أحمد"><button class="btn pri" id="nk" style="flex:none">إنشاء كود</button></div>
-  <div class="list" style="margin-top:18px">${CODES.map(c => `<div class="item"><div class="l"><b>${esc(c.label)}<span class="badge ${c.active ? 'pub' : ''}">${c.active ? 'مفعّل' : 'موقوف'}</span></b><span class="m"><bdi dir="ltr" style="letter-spacing:1px">${esc(c.id)}</bdi> | <bdi>${nAr(dev(c.id))} جهاز</bdi></span></div>
-  <div class="row2" style="flex:none"><button class="btn sm" data-cp="${esc(c.id)}">نسخ</button><button class="btn sm" data-t="${esc(c.id)}">${c.active ? 'إيقاف' : 'تفعيل'}</button><button class="btn sm dng" data-x="${esc(c.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا يوجد مشتركين بعد.</div>'}</div></div>`;
+  <label>اسم المشترك (ليك انت بس)</label><input id="nl" maxlength="60" placeholder="مثال: أحمد">
+  <label>مدة الاشتراك بالأيام</label><div class="row2"><input id="nd" type="number" min="1" max="3650" value="30" dir="ltr"><button class="btn pri" id="nk" style="flex:none">إنشاء كود</button></div>
+  <div class="list" style="margin-top:18px">${CODES.map(c => { const st = codeState(c); return `<div class="item"><div class="l"><b>${esc(c.label)}<span class="badge ${st.cls}">${st.txt}</span></b><span class="m"><bdi dir="ltr" style="letter-spacing:1px">${esc(c.id)}</bdi> | <bdi>${nAr(dev(c.id))} جهاز</bdi></span><br><span class="m">${st.end}</span></div>
+  <div class="row2" style="flex:none"><button class="btn sm" data-cp="${esc(c.id)}">نسخ</button><button class="btn sm" data-d="${esc(c.id)}">المدة</button><button class="btn sm" data-t="${esc(c.id)}">${c.active ? 'إيقاف' : 'تفعيل'}</button><button class="btn sm dng" data-x="${esc(c.id)}">حذف</button></div></div>`; }).join('') || '<div class="empty">لا يوجد مشتركين بعد.</div>'}</div></div>`;
   $('#nk').onclick = async () => {
     const l = $('#nl').value.trim(); if (!l) { toast('اكتب اسم المشترك'); return; }
-    const id = DB.genCode(); await DB.saveCode({ id, label: l, active: true, createdAt: Date.now() }); await load(); show(); toast('الكود: ' + id);
+    const days = Math.max(1, Math.min(3650, parseInt($('#nd').value, 10) || 30)), id = DB.genCode(); await DB.saveCode({ id, label: l, active: true, createdAt: Date.now(), expiresAt: Date.now() + days * 86400000 }); await load(); show(); toast('الكود: ' + id);
   };
   $('#pane').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.cp); toast('تم نسخ الكود'); });
+  $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+    const c = CODES.find(x => x.id === b.dataset.d), r = prompt('اكتب عدد الأيام من النهاردة (مثلاً 30).\nأو اكتب +30 عشان تزوّد على المدة الحالية.', '30'); if (!r) return;
+    const n = parseInt(r.replace('+', ''), 10); if (!n || n < 1 || n > 3650) { toast('رقم غير صحيح'); return; }
+    const base = r.trim().startsWith('+') ? Math.max(Date.now(), c.expiresAt || 0) : Date.now();
+    await DB.saveCode({ ...c, expiresAt: base + n * 86400000 }); await load(); show(); toast('تم تحديث المدة');
+  });
   $('#pane').querySelectorAll('[data-t]').forEach(b => b.onclick = async () => { const c = CODES.find(x => x.id === b.dataset.t); await DB.saveCode({ ...c, active: !c.active }); await load(); show(); });
   $('#pane').querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('حذف الكود؟ كل أجهزته هتفقد الاشتراك.')) return; await DB.deleteCode(b.dataset.x); await load(); show(); });
 }
 function vSettings() {
   $('#pane').innerHTML = `<div class="panel"><label>اسم الموقع</label><input id="s1" maxlength="60" value="${esc(SET.siteName)}">
   <label>الوصف تحت الاسم</label><input id="s2" maxlength="120" value="${esc(SET.tagline)}">
-  <label>نص أسفل الصفحة</label><textarea id="s3" style="min-height:90px;font-size:16px" maxlength="400">${esc(SET.about)}</textarea>
+  <label>نص من نحن (يظهر في صفحة من نحن، وجزء منه في أسفل الصفحة)</label><textarea id="s3" style="min-height:140px;font-size:16px" maxlength="590">${esc(SET.about)}</textarea>
   <label>رقم واتساب للتواصل (بالكود الدولي، بدون +)</label><input id="w1" dir="ltr" maxlength="20" placeholder="201033838648" value="${esc(SET.contactPhone)}">
   <label>الرسالة الجاهزة اللي تتبعت لك</label><input id="w2" maxlength="200" value="${esc(SET.contactText)}">
   <label>الراعي</label><div class="chk"><select id="p0"><option value="">متوقف</option><option value="1" ${SET.sponsorOn === '1' ? 'selected' : ''}>ظاهر في الموقع</option></select></div>

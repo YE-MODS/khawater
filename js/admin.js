@@ -1,8 +1,8 @@
-let CATS = [], PUB = [], DRF = [], SET = {}, tab = 'posts', editing = null;
+let CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, tab = 'posts', editing = null;
 const app = $('#app');
 const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 async function load() {
-  [SET, CATS, PUB, DRF] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts()]);
+  [SET, CATS, PUB, DRF, VIEWS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views()]);
 }
 function tabs() {
   const t = [['posts', 'المنشورات'], ['edit', 'منشور جديد'], ['cats', 'الأقسام'], ['settings', 'إعدادات الموقع']];
@@ -15,7 +15,7 @@ function show() {
 }
 function vPosts() {
   const all = [...PUB.map(p => ({ ...p, pub: 1 })), ...DRF.map(p => ({ ...p, pub: 0 }))].sort((a, b) => b.createdAt - a.createdAt);
-  $('#pane').innerHTML = `<div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span></b><span class="m">${esc(cname(p.categoryId))} · ${fmtDate(p.createdAt)}</span></div>
+  $('#pane').innerHTML = `<div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span></b><span class="m">${esc(cname(p.categoryId))} · <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' · <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
   <div class="row2" style="flex:none"><button class="btn sm" data-e="${esc(p.id)}">تعديل</button><button class="btn sm dng" data-d="${esc(p.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد منشورات.</div>'}</div>`;
   $('#pane').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = all.find(p => p.id === b.dataset.e); tab = 'edit'; show(); });
   $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (!confirm('حذف المنشور نهائياً؟')) return; await DB.deletePost(b.dataset.d); await load(); show(); toast('تم الحذف'); });

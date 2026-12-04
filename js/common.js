@@ -42,7 +42,7 @@ function wrapLines(ctx, text, maxW) {
   });
   return out;
 }
-async function renderCard(post, catName, siteName, themeKey) {
+async function renderCard(post, catName, siteName, themeKey, noBrand) {
   const T = CARD_THEMES[themeKey] || CARD_THEMES.light;
   try { await Promise.all([document.fonts.load('700 60px Amiri', 'خواطر'), document.fonts.load('44px "Noto Naskh Arabic"', 'خواطر')]); } catch (e) {}
   const W = 1080, P = 110, maxW = W - P * 2;
@@ -52,7 +52,7 @@ async function renderCard(post, catName, siteName, themeKey) {
   ctx.font = titleF; const tl = wrapLines(ctx, post.title, maxW);
   ctx.font = bodyF; const bl = wrapLines(ctx, post.body, maxW);
   const TL = 108, BL = 80;
-  const H = Math.max(1080, 150 + 60 + 40 + tl.length * TL + 70 + bl.length * BL + 200);
+  const H = Math.max(1080, 150 + 60 + 40 + tl.length * TL + 70 + bl.length * BL + (noBrand ? 130 : 200));
   cv.width = W; cv.height = H; ctx = cv.getContext('2d'); ctx.direction = 'rtl';
   ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = T.frame; ctx.lineWidth = 3; ctx.strokeRect(40, 40, W - 80, H - 80);
@@ -68,21 +68,23 @@ async function renderCard(post, catName, siteName, themeKey) {
   ctx.fillStyle = T.body; ctx.font = bodyF; ctx.textAlign = center ? 'center' : 'right';
   const bx = center ? W / 2 : W - P;
   bl.forEach(l => { y += BL; if (l) ctx.fillText(l, bx, y - 20); });
-  ctx.textAlign = 'center'; ctx.fillStyle = T.title; ctx.font = '700 46px Amiri, serif'; ctx.fillText(siteName, W / 2, H - 120);
-  ctx.fillStyle = T.muted; ctx.font = '26px "Noto Naskh Arabic", serif'; ctx.fillText(location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, ''), W / 2, H - 78);
+  if (!noBrand) { ctx.textAlign = 'center'; ctx.fillStyle = T.title; ctx.font = '700 46px Amiri, serif'; ctx.fillText(siteName, W / 2, H - 120);
+  ctx.fillStyle = T.muted; ctx.font = '26px "Noto Naskh Arabic", serif'; ctx.fillText(location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, ''), W / 2, H - 78); }
+  else { ctx.textAlign = 'center'; ctx.fillStyle = T.frame; ctx.font = '30px "Noto Naskh Arabic", serif'; ctx.fillText('✦  ✦  ✦', W / 2, H - 96); }
   return cv;
 }
-async function openShareImage(post, catName, siteName) {
+async function openShareImage(post, catName, siteName, sub) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px';
   ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="max-width:min(100%,460px);height:auto;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
   document.body.appendChild(ov);
-  let cv = null, key = 'light';
+  let cv = null, key = 'light', nb = !!sub;
   const draw = async (k) => {
-    key = k; cv = await renderCard(post, catName, siteName, k); $('#shI', ov).src = cv.toDataURL('image/png');
+    key = k; cv = await renderCard(post, catName, siteName, k, nb); $('#shI', ov).src = cv.toDataURL('image/png');
     ov.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
   };
-  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('');
+  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('') + `<button class="btn" id="shN">${sub ? '✓ بدون اسم الموقع' : '🔒 بدون اسم الموقع'}</button>`;
+  $('#shN', ov).onclick = () => { if (sub) { nb = !nb; $('#shN', ov).textContent = (nb ? '✓ ' : '') + 'بدون اسم الموقع'; draw(key); } else { ov.remove(); codeDialog(); } };
   ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => draw(b.dataset.t));
   const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
   $('#shX', ov).onclick = () => ov.remove();
@@ -94,4 +96,33 @@ async function openShareImage(post, catName, siteName) {
     else { toast('المشاركة غير متاحة هنا، هتتنزل الصورة'); $('#shD', ov).click(); }
   };
   await draw('light');
+}
+
+// نافذة إدخال كود الاشتراك
+function codeDialog() {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:grid;place-items:center;padding:16px';
+  ov.innerHTML = '<div class="login" style="margin:0;width:100%"><h2>تفعيل الاشتراك</h2><p class="ui" style="font-size:14px;color:var(--muted);margin:0">اكتب كود الاشتراك اللي وصلك. بيتحفظ على جهازك وبعدها كل الأقسام الحصرية بتفتح.</p><label>الكود</label><input id="cd" dir="ltr" autocomplete="off" placeholder="XXXX-XXXX" style="text-align:center;letter-spacing:2px"><div class="err" id="ce"></div><div class="actions"><button class="btn pri" id="co">تفعيل</button><button class="btn" id="cx">إلغاء</button></div>' + (waLink(window.SITE_SET) ? '<p class="ui" style="font-size:13px;color:var(--muted);margin:16px 0 0">معندكش كود؟ <a href="' + esc(waLink(window.SITE_SET)) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:500">اطلبه على واتساب</a></p>' : '') + '</div>';
+  document.body.appendChild(ov);
+  $('#cx', ov).onclick = () => ov.remove();
+  $('#co', ov).onclick = async () => {
+    const e = $('#ce', ov); e.textContent = ''; $('#co', ov).disabled = true;
+    try { await DB.redeem($('#cd', ov).value); toast('تم تفعيل الاشتراك'); setTimeout(() => location.reload(), 600); }
+    catch (x) { e.textContent = x.message === 'anon-off' ? 'الاشتراك لسه مش متفعّل على الموقع.' : 'الكود غير صحيح أو موقوف.'; $('#co', ov).disabled = false; }
+  };
+  setTimeout(() => $('#cd', ov).focus(), 50);
+}
+function sponsorHtml(S) {
+  if (!S || S.sponsorOn !== '1' || !S.sponsorName) return '';
+  const url = /^https?:\/\//i.test(S.sponsorUrl || '') ? S.sponsorUrl : '';
+  const img = /^https?:\/\//i.test(S.sponsorImage || '') ? `<img src="${esc(S.sponsorImage)}" alt="" class="spimg">` : '';
+  const inner = `${img}<div><span class="sptag">برعاية</span><b>${esc(S.sponsorName)}</b>${S.sponsorText ? `<span class="sptx">${esc(S.sponsorText)}</span>` : ''}</div>`;
+  return url ? `<a class="sponsor" href="${esc(url)}" target="_blank" rel="noopener sponsored">${inner}</a>` : `<div class="sponsor">${inner}</div>`;
+}
+
+// رابط واتساب لطلب كود اشتراك (الرقم والرسالة من إعدادات الموقع)
+function waLink(S) {
+  let p = String((S && S.contactPhone) || '').replace(/\D/g, '').replace(/^00/, '');
+  if (p.length < 8) return '';
+  return 'https://wa.me/' + p + '?text=' + encodeURIComponent((S && S.contactText) || '');
 }

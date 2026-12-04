@@ -21,3 +21,77 @@ function toggleTheme() {
   document.documentElement.dataset.theme = n; localStorage.setItem('khawater_theme', n);
   const b = $('#themeBtn'); if (b) b.textContent = n === 'dark' ? '☀' : '☾';
 }
+
+const nAr = (n) => Number(n || 0).toLocaleString('ar-EG');
+// ---------- مشاركة البوست كصورة ----------
+const CARD_THEMES = {
+  light: { name: 'فاتح', bg: '#f8f2e6', frame: '#b5832f', title: '#1f5c4d', body: '#2a2118', muted: '#7a6c5a' },
+  dark: { name: 'داكن', bg: '#12171a', frame: '#d6a954', title: '#d6a954', body: '#efe5d1', muted: '#a39982' },
+  green: { name: 'أخضر', bg: '#1f5c4d', frame: '#e5d3a1', title: '#f3e6bd', body: '#f8f2e6', muted: '#cfe0d6' }
+};
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  String(text).split('\n').forEach(par => {
+    if (!par.trim()) { out.push(''); return; }
+    let line = '';
+    par.split(/\s+/).forEach(w => {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+    });
+    out.push(line);
+  });
+  return out;
+}
+async function renderCard(post, catName, siteName, themeKey) {
+  const T = CARD_THEMES[themeKey] || CARD_THEMES.light;
+  try { await Promise.all([document.fonts.load('700 60px Amiri', 'خواطر'), document.fonts.load('44px "Noto Naskh Arabic"', 'خواطر')]); } catch (e) {}
+  const W = 1080, P = 110, maxW = W - P * 2;
+  const cv = document.createElement('canvas'); let ctx = cv.getContext('2d');
+  ctx.direction = 'rtl';
+  const titleF = '700 70px Amiri, "Noto Naskh Arabic", serif', bodyF = '42px "Noto Naskh Arabic", Amiri, serif';
+  ctx.font = titleF; const tl = wrapLines(ctx, post.title, maxW);
+  ctx.font = bodyF; const bl = wrapLines(ctx, post.body, maxW);
+  const TL = 108, BL = 80;
+  const H = Math.max(1080, 150 + 60 + 40 + tl.length * TL + 70 + bl.length * BL + 200);
+  cv.width = W; cv.height = H; ctx = cv.getContext('2d'); ctx.direction = 'rtl';
+  ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = T.frame; ctx.lineWidth = 3; ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.lineWidth = 1; ctx.strokeRect(54, 54, W - 108, H - 108);
+  const center = bl.length <= 9 && post.body.length < 420;
+  let y = 150;
+  ctx.textAlign = 'center'; ctx.fillStyle = T.frame; ctx.font = '30px "Noto Naskh Arabic", serif';
+  ctx.fillText('✦  ✦  ✦', W / 2, y); y += 56;
+  ctx.fillStyle = T.muted; ctx.font = '30px "Noto Naskh Arabic", serif'; ctx.fillText(catName, W / 2, y); y += 40;
+  ctx.fillStyle = T.title; ctx.font = titleF; ctx.textBaseline = 'alphabetic';
+  tl.forEach(l => { y += TL; ctx.fillText(l, W / 2, y - 24); });
+  y += 34; ctx.strokeStyle = T.frame; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2 - 60, y); ctx.lineTo(W / 2 + 60, y); ctx.stroke(); y += 24;
+  ctx.fillStyle = T.body; ctx.font = bodyF; ctx.textAlign = center ? 'center' : 'right';
+  const bx = center ? W / 2 : W - P;
+  bl.forEach(l => { y += BL; if (l) ctx.fillText(l, bx, y - 20); });
+  ctx.textAlign = 'center'; ctx.fillStyle = T.title; ctx.font = '700 46px Amiri, serif'; ctx.fillText(siteName, W / 2, H - 120);
+  ctx.fillStyle = T.muted; ctx.font = '26px "Noto Naskh Arabic", serif'; ctx.fillText(location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, ''), W / 2, H - 78);
+  return cv;
+}
+async function openShareImage(post, catName, siteName) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px';
+  ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="max-width:min(100%,460px);height:auto;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
+  document.body.appendChild(ov);
+  let cv = null, key = 'light';
+  const draw = async (k) => {
+    key = k; cv = await renderCard(post, catName, siteName, k); $('#shI', ov).src = cv.toDataURL('image/png');
+    ov.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
+  };
+  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('');
+  ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => draw(b.dataset.t));
+  const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
+  $('#shX', ov).onclick = () => ov.remove();
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  $('#shD', ov).onclick = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = 'khawater.png'; a.click(); };
+  $('#shS', ov).onclick = async () => {
+    const f = new File([await blob()], 'khawater.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: post.title }).catch(() => {});
+    else { toast('المشاركة غير متاحة هنا، هتتنزل الصورة'); $('#shD', ov).click(); }
+  };
+  await draw('light');
+}

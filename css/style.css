@@ -74,3 +74,10 @@ textarea{min-height:240px;font-family:var(--f-body);font-size:18px;line-height:2
 .btn.sm{padding:4px 12px;font-size:12px}
 @media(max-width:480px){body{font-size:17px}.grid{grid-template-columns:1fr}.post .body{font-size:19px}}
 .hbtns{display:flex;gap:8px;align-items:center}.post .tag{display:block}
+
+.lockbox{text-align:center;border:1px dashed var(--gold);border-radius:16px;padding:28px 18px;background:var(--card);font-family:var(--f-ui)}
+.lockbox .lk{font-size:34px}.lockbox p{color:var(--muted);font-size:14px;margin:6px 0 14px}
+.sponsor{display:flex;align-items:center;gap:14px;max-width:720px;margin:20px auto;padding:12px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-family:var(--f-ui);font-size:14px;line-height:1.7}
+.sponsor b{display:block;font-size:16px}.sptag{font-size:11px;color:var(--gold);display:block}.sptx{color:var(--muted);display:block;font-size:13px}.spimg{width:48px;height:48px;border-radius:10px;object-fit:cover}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px}.chk input{width:auto}
+[hidden]{display:none!important}

@@ -7,7 +7,8 @@
     settings: { siteName: 'خواطر', tagline: 'كلمات تُقرأ على مهل', about: 'مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.' },
     categories: {
       islami: { name: 'إسلامي', order: 1 }, jomaa: { name: 'بوستات يوم الجمعة', order: 2 },
-      adha: { name: 'عيد أضحى', order: 3 }, love: { name: 'عيد حب', order: 4 }, mother: { name: 'عيد أم', order: 5 }
+      adha: { name: 'عيد أضحى', order: 3 }, love: { name: 'عيد حب', order: 4 }, mother: { name: 'عيد أم', order: 5 },
+      vip: { name: 'خواطر حصرية', order: 6, exclusive: true }
     },
     posts: {
       p1: { title: 'جمعة مباركة', categoryId: 'jomaa', createdAt: now - 1 * DAY, body: 'اللهم اجعل لنا في هذا اليوم نصيباً من رحمتك، وفرجاً قريباً لكل مهموم، وراحةً لكل قلب أتعبه الطريق.\n\nأكثروا من الصلاة على النبي ﷺ، وادعوا بما في قلوبكم، فهذه ساعة لا تُرَدّ فيها الدعوات.', cover: 'demo:1' },
@@ -15,8 +16,13 @@
       p3: { title: 'يا أمي', categoryId: 'mother', createdAt: now - 4 * DAY, body: 'كل عام وأنتِ الدعاء المستجاب في حياتي، والدار التي أعود إليها مهما ابتعدت.\n\nلا تكفي الكلمات لشكرك، لكن يكفي أن أقول: الحمد لله أنك أمي.', cover: 'demo:2' },
       p4: { title: 'أيام العشر', categoryId: 'adha', createdAt: now - 6 * DAY, body: 'ما من أيامٍ العملُ الصالحُ فيها أحبُّ إلى الله من هذه الأيام. فاغتنموها بالذكر والصيام والصدقة وصلة الرحم.\n\nعيدكم مبارك، وتقبل الله منا ومنكم.', cover: '' },
       p5: { title: 'الحب الصادق', categoryId: 'love', createdAt: now - 8 * DAY, body: 'الحب ليس كلمة تُقال في يوم واحد، بل موقفٌ يتكرر كل يوم، ويدٌ تمتد حين يضيق الحال.\n\nكن لمن تحب سنداً، قبل أن تكون وعداً.', cover: 'demo:3' },
+      v1: { title: 'سرّ الطمأنينة', categoryId: 'vip', createdAt: now - 12 * 3600000, body: 'محتوى حصري للمشتركين', locked: true, cover: '' },
+      v2: { title: 'رسالة إلى قلب متعب', categoryId: 'vip', createdAt: now - 30 * 3600000, body: 'محتوى حصري للمشتركين', locked: true, cover: '' },
       p6: { title: 'صباح الخير', categoryId: 'islami', createdAt: now - 9 * DAY, body: 'أصبحنا وأصبح الملك لله. اللهم ما أصبح بنا من نعمة فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر.', cover: '' }
     },
+    codes: { 'KH7M-4QXR': { label: 'مشترك تجريبي', active: true, createdAt: now - 5 * DAY }, 'KHB2-9TWP': { label: 'أحمد', active: false, createdAt: now - 9 * DAY } },
+    members: { m1: 'KH7M-4QXR', m2: 'KH7M-4QXR' },
+    vip: { v1: { body: 'هذا نص حصري للمشتركين فقط.\n\nيظهر هنا النص الكامل للخاطرة بعد تفعيل الكود.' }, v2: { body: 'خاطرة ثانية حصرية.\n\nلا تظهر لغير المشتركين أبداً.' } },
     views: { p1: 128, p2: 340, p3: 57, p4: 91, p5: 214, p6: 33 },
     drafts: { d1: { title: 'مسودة: خاطرة عن الصبر', categoryId: 'islami', createdAt: now - 3600000, body: 'الصبر جميل، وما بعده أجمل.', cover: '' } }
   };
@@ -26,6 +32,8 @@
   const toList = (o) => Object.keys(o || {}).map(k => Object.assign({ id: k }, o[k]));
   let fdb = null, fauth = null;
   if (!DEMO) { firebase.initializeApp(cfg); fdb = firebase.database(); fauth = firebase.auth ? firebase.auth() : null; }
+  const LOCKED_TEXT = 'محتوى حصري للمشتركين';
+  const authReady = (!DEMO && fauth) ? new Promise(r => { const un = fauth.onAuthStateChanged(u => { un(); r(u); }); }) : Promise.resolve(null);
   const uid = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
   async function read(path) {
@@ -42,8 +50,8 @@
   }
 
   window.DB = {
-    DEMO,
-    async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '' }, await read('settings')); },
+    DEMO, LOCKED_TEXT,
+    async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '', contactPhone: '201033838648', contactText: 'السلام عليكم، عايز أشترك في خواطر وآخد كود الاشتراك.', sponsorOn: '', sponsorName: '', sponsorText: '', sponsorUrl: '', sponsorImage: '' }, await read('settings')); },
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).sort((a, b) => b.createdAt - a.createdAt); },
     async drafts() { return toList(await read('drafts')).sort((a, b) => b.createdAt - a.createdAt); },
@@ -56,13 +64,59 @@
     },
     newId() { return DEMO ? uid() : fdb.ref('posts').push().key; },
     // نشر = يتكتب في posts ويتمسح من drafts. مسودة = العكس.
-    async savePost(p, publish) {
+    // نشر في قسم عادي: posts فيها كل حاجة. نشر في قسم حصري: posts فيها العنوان بس (وعلامة locked)،
+    // والنص الحقيقي في vip (مقفول، يقراه المشتركين بس). مسودة: drafts.
+    async savePost(p, publish, exclusive) {
       const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt };
-      await write((publish ? 'posts/' : 'drafts/') + p.id, rec);
-      await write((publish ? 'drafts/' : 'posts/') + p.id, null);
+      if (!publish) { await write('drafts/' + p.id, rec); await write('posts/' + p.id, null); await write('vip/' + p.id, null); return; }
+      if (exclusive) {
+        await write('vip/' + p.id, { body: p.body });
+        await write('posts/' + p.id, Object.assign({}, rec, { body: LOCKED_TEXT, locked: true }));
+      } else {
+        await write('posts/' + p.id, rec); await write('vip/' + p.id, null);
+      }
+      await write('drafts/' + p.id, null);
     },
-    async deletePost(id) { await write('posts/' + id, null); await write('drafts/' + id, null); try { await write('views/' + id, null); } catch (e) {} },
-    async saveCategory(c) { await write('categories/' + c.id, { name: c.name, order: c.order }); },
+    async deletePost(id) { await write('posts/' + id, null); await write('drafts/' + id, null); try { await write('vip/' + id, null); await write('views/' + id, null); } catch (e) {} },
+    async vipAll() { try { return await read('vip'); } catch (e) { return {}; } },
+    // تحويل قسم لحصري أو عادي: بينقل نصوص بوستاته بين posts و vip
+    async setExclusive(cat, flag, posts, vip) {
+      await write('categories/' + cat.id, Object.assign({ name: cat.name, order: cat.order }, flag ? { exclusive: true } : {}));
+      for (const p of posts.filter(x => x.categoryId === cat.id)) {
+        const full = p.locked ? ((vip[p.id] || {}).body || '') : p.body;
+        if (!full) continue;
+        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt };
+        if (flag) { await write('vip/' + p.id, { body: full }); await write('posts/' + p.id, Object.assign({}, rec, { body: LOCKED_TEXT, locked: true })); }
+        else { await write('posts/' + p.id, rec); await write('vip/' + p.id, null); }
+      }
+    },
+    async saveCategory(c) { await write('categories/' + c.id, Object.assign({ name: c.name, order: c.order }, c.exclusive ? { exclusive: true } : {})); },
+    // ---- الاشتراكات (أكواد يصدرها الأدمن) ----
+    async codes() { try { return toList(await read('codes')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { return []; } },
+    async members() { try { return await read('members'); } catch (e) { return {}; } },
+    genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(8); crypto.getRandomValues(r); const t = Array.from(r, x => A[x % A.length]).join(''); return t.slice(0, 4) + '-' + t.slice(4); },
+    async saveCode(c) { await write('codes/' + c.id, { label: c.label, active: !!c.active, createdAt: c.createdAt }); },
+    async deleteCode(id) { await write('codes/' + id, null); },
+    normCode(t) { const x = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); return x.length === 8 ? x.slice(0, 4) + '-' + x.slice(4) : x; },
+    // هل الزائر مشترك؟ (بيقرا حاجة مقفولة لا يقراها غير المشتركين)
+    async isSubscriber() {
+      if (DEMO) { const c = localStorage.getItem('khawater_demo_sub'); const d = demoLoad(); return !!(c && d.codes && d.codes[c] && d.codes[c].active); }
+      const u = await authReady; if (!u) return false;
+      try { const s = await fdb.ref('members/' + u.uid).once('value'); if (s.exists()) return true; } catch (e) {}
+      if (!u.isAnonymous) { try { await fdb.ref('codes').once('value'); return true; } catch (e) {} }
+      return false;
+    },
+    async vipBody(id) {
+      if (DEMO) { if (!(await this.isSubscriber())) throw new Error('denied'); return ((demoLoad().vip || {})[id] || {}).body || ''; }
+      await authReady; const s = await fdb.ref('vip/' + id).once('value'); return (s.val() || {}).body || '';
+    },
+    async redeem(code) {
+      code = this.normCode(code);
+      if (DEMO) { const d = demoLoad(); if (d.codes && d.codes[code] && d.codes[code].active) { localStorage.setItem('khawater_demo_sub', code); return; } throw new Error('invalid'); }
+      let u = await authReady;
+      if (!u) { try { u = (await fauth.signInAnonymously()).user; } catch (e) { throw new Error('anon-off'); } }
+      try { await fdb.ref('members/' + u.uid).set(code); } catch (e) { throw new Error('invalid'); }
+    },
     async deleteCategory(id) { await write('categories/' + id, null); },
     saveSettings: writeSettings,
     resetDemo() { localStorage.removeItem(LS); },

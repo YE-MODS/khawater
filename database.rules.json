@@ -1,0 +1,44 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      "$key": { ".validate": "newData.isString() && newData.val().length <= 600" }
+    },
+
+    "categories": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      "$id": {
+        ".validate": "newData.hasChildren(['name', 'order'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "order": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "posts": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".indexOn": ["categoryId", "sort"],
+      "$id": {
+        ".validate": "newData.hasChildren(['title', 'body', 'categoryId', 'createdAt', 'sort'])",
+        "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+        "body": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000" },
+        "categoryId": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "sort": { ".validate": "newData.isNumber()" },
+        "cover": { ".validate": "newData.isString() && newData.val().length <= 600" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "drafts": {
+      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".write": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'"
+    }
+  }
+}

@@ -72,6 +72,9 @@ textarea{min-height:240px;font-family:var(--f-body);font-size:18px;line-height:2
 .row2{display:flex;gap:10px;flex-wrap:wrap}.row2>*{flex:1;min-width:140px}
 .err{color:var(--danger);font-family:var(--f-ui);font-size:13px;min-height:20px;margin-top:8px}
 .btn.sm{padding:4px 12px;font-size:12px}
+.list .item{flex-wrap:wrap}
+.list .item .row2{flex:1 1 100%!important;gap:8px}
+.list .item .row2>*{flex:1 1 0;min-width:0;padding-inline:6px}
 @media(max-width:480px){body{font-size:17px}.grid{grid-template-columns:1fr}.post .body{font-size:19px}}
 .hbtns{display:flex;gap:8px;align-items:center}.post .tag{display:block}
 

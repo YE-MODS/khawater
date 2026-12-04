@@ -17,6 +17,7 @@
       p5: { title: 'الحب الصادق', categoryId: 'love', createdAt: now - 8 * DAY, body: 'الحب ليس كلمة تُقال في يوم واحد، بل موقفٌ يتكرر كل يوم، ويدٌ تمتد حين يضيق الحال.\n\nكن لمن تحب سنداً، قبل أن تكون وعداً.', cover: 'demo:3' },
       p6: { title: 'صباح الخير', categoryId: 'islami', createdAt: now - 9 * DAY, body: 'أصبحنا وأصبح الملك لله. اللهم ما أصبح بنا من نعمة فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر.', cover: '' }
     },
+    views: { p1: 128, p2: 340, p3: 57, p4: 91, p5: 214, p6: 33 },
     drafts: { d1: { title: 'مسودة: خاطرة عن الصبر', categoryId: 'islami', createdAt: now - 3600000, body: 'الصبر جميل، وما بعده أجمل.', cover: '' } }
   };
   const LS = 'khawater_demo_v1';
@@ -46,6 +47,13 @@
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).sort((a, b) => b.createdAt - a.createdAt); },
     async drafts() { return toList(await read('drafts')).sort((a, b) => b.createdAt - a.createdAt); },
+    async views() { try { return await read('views'); } catch (e) { return {}; } },
+    // عدّاد المشاهدات: زيادة واحدة بس (القواعد ترفض أي قيمة تانية)
+    async hit(id) {
+      if (DEMO) { const d = demoLoad(); d.views = d.views || {}; d.views[id] = (d.views[id] || 0) + 1; demoSave(d); return d.views[id]; }
+      const r = await fdb.ref('views/' + id).transaction(c => (c || 0) + 1);
+      return r.snapshot.val();
+    },
     newId() { return DEMO ? uid() : fdb.ref('posts').push().key; },
     // نشر = يتكتب في posts ويتمسح من drafts. مسودة = العكس.
     async savePost(p, publish) {
@@ -53,7 +61,7 @@
       await write((publish ? 'posts/' : 'drafts/') + p.id, rec);
       await write((publish ? 'drafts/' : 'posts/') + p.id, null);
     },
-    async deletePost(id) { await write('posts/' + id, null); await write('drafts/' + id, null); },
+    async deletePost(id) { await write('posts/' + id, null); await write('drafts/' + id, null); try { await write('views/' + id, null); } catch (e) {} },
     async saveCategory(c) { await write('categories/' + c.id, { name: c.name, order: c.order }); },
     async deleteCategory(id) { await write('categories/' + id, null); },
     saveSettings: writeSettings,

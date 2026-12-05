@@ -21,6 +21,8 @@ header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(
 .icon-btn{background:var(--card);border:1px solid var(--line);border-radius:50%;width:42px;height:42px;cursor:pointer;font-size:18px;display:grid;place-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 14px}
 .chip{font-family:var(--f-ui);font-size:14px;padding:5px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip .cn{display:inline-block;margin-inline-start:7px;min-width:20px;padding:0 6px;border-radius:99px;background:var(--line);color:var(--muted);font-size:12px;line-height:19px;text-align:center}
+.chip.on .cn{background:rgba(255,255,255,.22);color:inherit}
 .chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .hero{padding:34px 0 10px;text-align:center}
 .hero h1{font-family:var(--f-head);font-size:clamp(30px,6vw,52px);margin:0;color:var(--ink);line-height:1.5}
@@ -50,6 +52,8 @@ header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(
 .btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .btn.dng{color:var(--danger);border-color:var(--danger)}
 .btn:disabled{opacity:.5}
+footer .credit{margin-top:18px;font-family:var(--f-title,Amiri,serif);font-size:19px;font-weight:700;color:var(--accent)}
+footer .copyr{margin-top:6px;font-family:var(--f-ui);font-size:12.5px}
 footer{border-top:1px solid var(--line);text-align:center;padding:26px 0;color:var(--muted);font-size:15px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 20px;border-radius:99px;font-family:var(--f-ui);font-size:14px;z-index:20}
 /* admin */

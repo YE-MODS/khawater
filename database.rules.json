@@ -1,0 +1,111 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      "$key": { ".validate": "newData.isString() && newData.val().length <= 600" }
+    },
+
+    "categories": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      "$id": {
+        ".validate": "newData.hasChildren(['name', 'order'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "order": { ".validate": "newData.isNumber()" },
+        "exclusive": { ".validate": "newData.isBoolean()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "posts": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      ".indexOn": ["categoryId", "sort"],
+      "$id": {
+        ".validate": "newData.hasChildren(['title', 'body', 'categoryId', 'createdAt', 'sort'])",
+        "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+        "body": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000" },
+        "categoryId": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "sort": { ".validate": "newData.isNumber()" },
+        "cover": { ".validate": "newData.isString() && newData.val().length <= 600" },
+        "locked": { ".validate": "newData.isBoolean()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "views": {
+      ".read": true,
+      "$id": {
+        ".write": "(auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2') || (root.child('posts').child($id).exists() && newData.isNumber() && newData.val() === (data.exists() ? data.val() + 1 : 1))",
+        ".validate": "newData.isNumber()"
+      }
+    },
+
+    "plans": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      "$id": {
+        ".validate": "newData.hasChildren(['name', 'order', 'perms'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "order": { ".validate": "newData.isNumber()" },
+        "free": { ".validate": "newData.isBoolean()" },
+        "perms": {
+          ".validate": "newData.hasChildren(['vip', 'noWatermark', 'noSignature', 'download', 'subName'])",
+          "vip": { ".validate": "newData.isBoolean()" },
+          "noWatermark": { ".validate": "newData.isBoolean()" },
+          "noSignature": { ".validate": "newData.isBoolean()" },
+          "download": { ".validate": "newData.isBoolean()" },
+          "subName": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "vip": {
+      ".read": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      "$id": {
+        ".read": "(auth != null && root.child('members').child(auth.uid).exists() && root.child('codes').child(root.child('members').child(auth.uid).val()).child('active').val() === true && (!root.child('codes').child(root.child('members').child(auth.uid).val()).child('expiresAt').exists() || root.child('codes').child(root.child('members').child(auth.uid).val()).child('expiresAt').val() > now) && (!root.child('codes').child(root.child('members').child(auth.uid).val()).child('planId').exists() || root.child('plans').child(root.child('codes').child(root.child('members').child(auth.uid).val()).child('planId').val()).child('perms').child('vip').val() === true)) || root.child('plans').child('free').child('perms').child('vip').val() === true",
+        ".validate": "newData.hasChildren(['body'])",
+        "body": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "codes": {
+      ".read": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      "$code": {
+        ".read": "auth != null && root.child('members').child(auth.uid).val() === $code",
+        ".validate": "newData.hasChildren(['label', 'active', 'createdAt'])",
+        "label": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "displayName": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "planId": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "active": { ".validate": "newData.isBoolean()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "expiresAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "members": {
+      ".read": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && root.child('codes').child(data.val()).child('active').val() === true && (!root.child('codes').child(data.val()).child('expiresAt').exists() || root.child('codes').child(data.val()).child('expiresAt').val() > now)",
+        ".write": "(auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2') || (auth != null && auth.uid === $uid && newData.isString() && root.child('codes').child(newData.val()).child('active').val() === true && (!root.child('codes').child(newData.val()).child('expiresAt').exists() || root.child('codes').child(newData.val()).child('expiresAt').val() > now))",
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      }
+    },
+
+    "drafts": {
+      ".read": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'",
+      ".write": "auth != null && auth.uid === 'CuKN0LxeVRZEpqSdlj3TrAMp51R2'"
+    }
+  }
+}

@@ -10,25 +10,33 @@ const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
 const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 function card(p) {
   const ex = p.body.replace(/\s+/g, ' ').slice(0, 160);
-  return `<a class="card" href="#/p/${esc(p.id)}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
+  return `<a class="card" href="${esc(L('#/p/' + p.id))}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
 }
 const catCount = (id) => POSTS.filter(p => p.categoryId === id).length;
 function chips(active) {
-  const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${href}">${txt}</a>`;
-  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#/">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') +
-    CATS.map(c => ch(c.id, '#/c/' + esc(c.id), (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
+  const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${esc(L(href))}">${txt}</a>`;
+  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="${L('#/')}">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') +
+    CATS.map(c => ch(c.id, '#/c/' + c.id, (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
     ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
 }
 // بوستات مشابهة: ٣ من نفس القسم (الأحدث أولا)، ولو أقل من ٣ نكمل بأحدث بوستات الموقع
-// رابط حقيقي للبوست (بيتحول لـ #/p/ لو الصفحة لسه ما اتولدتش، من 404.html)
-function postUrl(id) { return /^https?:/.test(location.protocol) ? location.origin + location.pathname.replace(/(\/p\/[^/]*\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') + 'p/' + encodeURIComponent(id) + '/' : location.href; }
-// ---------- تنقل نضيف: بيعرض /p/<id>/ في الشريط من غير reload (pushState) ----------
+// ---------- تنقل نضيف: كل صفحة ليها رابط حقيقي (/about/ /c/<id>/ /p/<id>/ ...) من غير # ومن غير reload ----------
 const CLEAN = /^https?:/.test(location.protocol);
-const BASE = CLEAN ? location.origin + location.pathname.replace(/(\/p\/[^/]*\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') : '';
-function urlFor(hash) {
-  const m = hash.match(/^#\/p\/([^/]+)$/);
-  if (m) return BASE + 'p/' + m[1] + '/';
-  return hash === '#/' || hash === '#' ? BASE : BASE + hash;
+const ROUTE_RE = /^(?:(p|c)\/([^/]+)|(about|latest|top|fav))$/;
+const BASE = CLEAN ? location.origin + location.pathname.replace(/(\/(?:p|c)\/[^/]*\/?|\/(?:about|latest|top|fav)\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') : '';
+// '#/p/x' أو 'p/x' → رابط نضيف (والرئيسية = BASE)
+function urlFor(route) {
+  route = String(route).replace(/^#\/?/, '').replace(/\/$/, '');
+  return route && ROUTE_RE.test(route) ? BASE + route + '/' : BASE;
+}
+const L = (hash) => CLEAN ? urlFor(hash) : hash;
+// الصفحة الحالية: من الـ hash (رابط قديم) أو من المسار
+function curRoute() {
+  const h = location.hash.replace(/^#\/?/, '');
+  if (h) return h;
+  if (!CLEAN) return '';
+  const rel = location.pathname.slice(new URL(BASE).pathname.length).replace(/index\.html$/, '').replace(/\/$/, '');
+  return ROUTE_RE.test(rel) ? rel : '';
 }
 let LAST = '';
 function go(force) { if (!force && LAST === location.href) return; LAST = location.href; route(); }
@@ -36,34 +44,40 @@ function initNav() {
   if (CLEAN) {
     // لازم الـ base يكون مطلق، عشان بعد pushState أي مسار نسبي (صور وغيره) يفضل شغال
     let b = document.querySelector('base'); if (!b) { b = document.createElement('base'); document.head.prepend(b); } b.href = BASE;
-    // رابط قديم #/p/<id>: ننضفه في الشريط من غير reload
-    if (/^#\/p\/[^/]+$/.test(location.hash)) history.replaceState(null, '', urlFor(location.hash));
+    // رابط قديم #/...: ننضفه في الشريط من غير reload
+    if (location.hash) { const r = location.hash.replace(/^#\/?/, '').replace(/\/$/, ''); if (!r || ROUTE_RE.test(r)) history.replaceState(null, '', urlFor(r)); }
     document.addEventListener('click', (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a || a.target === '_blank') return;
-      e.preventDefault(); history.pushState(null, '', urlFor(a.getAttribute('href'))); go(true);
+      const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target === '_blank') return;
+      let u; try { u = new URL(a.href); } catch (x) { return; }
+      if (u.origin !== location.origin) return;
+      let r = null;
+      if (u.hash.indexOf('#/') === 0 || u.hash === '#') r = u.hash.replace(/^#\/?/, '').replace(/\/$/, '');
+      else if (u.pathname.indexOf(new URL(BASE).pathname) === 0) { const rel = u.pathname.slice(new URL(BASE).pathname.length).replace(/index\.html$/, '').replace(/\/$/, ''); if (!rel || ROUTE_RE.test(rel)) r = rel; }
+      if (r === null || (r && !ROUTE_RE.test(r))) return;
+      e.preventDefault(); history.pushState(null, '', urlFor(r)); go(true);
     });
     addEventListener('popstate', () => go());
   }
   addEventListener('hashchange', () => go());
   go(true);
 }
+// رابط حقيقي للبوست (للمشاركة)
+function postUrl(id) { return CLEAN ? BASE + 'p/' + encodeURIComponent(id) + '/' : location.href; }
 function relatedHtml(p) {
   let r = POSTS.filter(x => x.id !== p.id && x.categoryId === p.categoryId).slice(0, 3);
   if (r.length < 3) r = r.concat(POSTS.filter(x => x.id !== p.id && !r.includes(x)).slice(0, 3 - r.length));
   return r.length ? `<section class="rel"><h2>اقرأ كمان</h2><div class="grid">${r.map(card).join('')}</div></section>` : '';
 }
 function route() {
-  const h = location.hash.replace(/^#\/?/, '');
-  let [t, id] = h.split('/');
-  // رابط حقيقي للبوست (/p/<id>/) من غير #: نفس صفحة البوست
-  if (!h) { const m = location.pathname.match(/\/p\/([^/]+)\/?$/); if (m) { t = 'p'; try { id = decodeURIComponent(m[1]); } catch (e) { id = m[1]; } } }
+  const h = curRoute();
+  let [t, id] = h.split('/'); try { if (id) id = decodeURIComponent(id); } catch (e) {}
   const app = $('#app'); window.scrollTo(0, 0);
   if (t === 'p') {
     const p = POSTS.find(x => x.id === id); chips(p && p.categoryId);
-    if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="#/">← الرئيسية</a></div>'; return; }
+    if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="' + esc(L('#/')) + '">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
-    app.innerHTML = `<article class="post"><a class="back" href="#/c/${esc(p.categoryId)}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
+    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
     <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
     $('#fv').onclick = () => { $('#fv').textContent = toggleFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'; };
@@ -98,7 +112,7 @@ function route() {
     app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : 'لا توجد منشورات بعد.'}</div>`);
     return;
   }
-  const cid = t === 'c' ? id : null; chips(cid); document.title = SET.siteName;
+  const cid = t === 'c' ? id : null; chips(cid); document.title = cid ? catName(cid) + ' | ' + SET.siteName : SET.siteName;
   const list = cid ? POSTS.filter(p => p.categoryId === cid) : POSTS;
   const head = cid ? `<h1>${esc(catName(cid))}</h1><p>${nAr(catCount(cid))} منشور</p>` : `<h1>${esc(SET.tagline || SET.siteName)}</h1>`;
   app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` +
@@ -114,7 +128,7 @@ function route() {
   $('#app').addEventListener('click', (e) => {
     const b = e.target.closest('.fav'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const on = toggleFav(b.dataset.f); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';
-    if (location.hash.indexOf('#/fav') === 0) route();
+    if (curRoute() === 'fav') route();
   });
   initNav();
 })();

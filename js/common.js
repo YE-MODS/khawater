@@ -351,6 +351,7 @@ function sendDialog() {
 }
 (function () {
   const sl = document.getElementById('sendLink'); if (sl) sl.onclick = sendDialog;
+  const sb = document.getElementById('sendBtn'); if (sb) sb.onclick = sendDialog;
   const f = document.getElementById('emailForm'); if (!f) return;
   const m = document.getElementById('emM'), say = (t, bad) => { m.textContent = t; m.style.color = bad ? 'var(--danger)' : 'var(--accent)'; };
   f.addEventListener('submit', async (ev) => {

@@ -54,28 +54,52 @@
   }
   const withTitle = (p) => (p.title && String(p.title).trim()) ? p : Object.assign({}, p, { title: deriveTitle(p.body) || 'خاطرة' });
   const toList = (o) => Object.keys(o || {}).map(k => Object.assign({ id: k }, o[k]));
-  let fdb = null, fauth = null;
-  if (!DEMO) { firebase.initializeApp(cfg); fdb = firebase.database(); fauth = firebase.auth ? firebase.auth() : null; }
+  // فايربيز SDK: في الأدمن بيكون محمّل من الصفحة. في الصفحة العامة بيتحمّل بس لما يتحتاج (كتابة، عدّاد مشاهدات، دخول بكود)،
+  // وقراءة المحتوى العام بتتم بطلب HTTPS واحد من غير ما ننتظر الـ SDK.
+  let fdb = null, fauth = null, sdkP = null, authLoadP = null;
+  const SDKV = '10.12.2';
+  const loadJs = (names) => Promise.all(names.map((n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://www.gstatic.com/firebasejs/' + SDKV + '/firebase-' + n + '-compat.js'; s.async = false; s.onload = ok; s.onerror = () => no(new Error('sdk-load')); document.head.appendChild(s); })));
+  const initSdk = () => { firebase.initializeApp(cfg); fdb = firebase.database(); fauth = firebase.auth ? firebase.auth() : null; };
+  if (!DEMO && window.firebase && firebase.database) initSdk();
+  const sdk = async () => {
+    if (DEMO) return null;
+    if (!fdb) { sdkP = sdkP || (async () => { if (!window.firebase) await loadJs(['app', 'database']); else if (!firebase.database) await loadJs(['database']); initSdk(); })(); try { await sdkP; } catch (e) { sdkP = null; throw e; } }
+    return fdb;
+  };
+  const ensureAuth = async () => { await sdk(); if (!fauth) { authLoadP = authLoadP || (firebase.auth ? Promise.resolve() : loadJs(['auth'])); try { await authLoadP; } catch (e) { authLoadP = null; throw e; } fauth = firebase.auth(); } return fauth; };
+  // هل فيه جلسة دخول محفوظة (كود اشتراك أو أدمن)؟ لو لأ منحمّلش مكتبة الدخول خالص
+  const hasAuthSession = () => new Promise((res) => {
+    try {
+      const r = indexedDB.open('firebaseLocalStorageDb');
+      r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) {} };
+      r.onerror = () => res(false);
+      r.onsuccess = () => { try { const db = r.result; if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); res(false); return; } const q = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').count(); q.onsuccess = () => { db.close(); res(q.result > 0); }; q.onerror = () => { db.close(); res(true); }; } catch (e) { res(true); } };
+    } catch (e) { res(true); }
+  });
   const LOCKED_TEXT = 'محتوى حصري للمشتركين';
-  const authReady = (!DEMO && fauth) ? new Promise(r => { const un = fauth.onAuthStateChanged(u => { un(); r(u); }); }) : Promise.resolve(null);
+  const onceUser = (a) => new Promise((r) => { const un = a.onAuthStateChanged((u) => { un(); r(u); }); });
+  let authP = null;
+  const authReadyFn = () => authP || (authP = DEMO ? Promise.resolve(null) : (fauth ? onceUser(fauth) : hasAuthSession().then((has) => has ? ensureAuth().then(onceUser) : null)));
   const uid = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
+  const PUBLIC_NODES = new Set(['settings', 'categories', 'posts', 'views', 'plans']), DBURL = String(cfg.databaseURL || '').replace(/\/$/, '');
   async function read(path) {
     if (DEMO) { const d = demoLoad(); return d[path] || {}; }
-    const s = await fdb.ref(path).once('value'); return s.val() || {};
+    if (!fdb && PUBLIC_NODES.has(path)) { const r = await fetch(DBURL + '/' + path + '.json'); if (!r.ok) throw new Error('read ' + path + ' ' + r.status); return (await r.json()) || {}; }
+    const s = await (await sdk()).ref(path).once('value'); return s.val() || {};
   }
   async function write(path, val) {
     if (DEMO) { const d = demoLoad(); const [a, b] = path.split('/'); d[a] = d[a] || {}; if (val === null) delete d[a][b]; else d[a][b] = val; demoSave(d); return; }
-    return fdb.ref(path).set(val);
+    return (await sdk()).ref(path).set(val);
   }
   async function writeSettings(obj) {
     if (DEMO) { const d = demoLoad(); d.settings = obj; demoSave(d); return; }
-    return fdb.ref('settings').set(obj);
+    return (await sdk()).ref('settings').set(obj);
   }
 
   window.shownBody = shownBody;
   window.DB = {
-    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {}, deriveTitle, shownBody,
+    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {}, deriveTitle, shownBody, sdk,
     async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '', contactPhone: '201033838648', contactText: 'السلام عليكم، عايز أشترك في خواطر وآخد كود الاشتراك.', sponsorOn: '', sponsorName: '', sponsorText: '', sponsorUrl: '', sponsorImage: '' }, await read('settings')); },
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).map(withTitle).sort((a, b) => b.createdAt - a.createdAt); },
@@ -85,10 +109,10 @@
     // عدّاد المشاهدات: زيادة واحدة بس (القواعد ترفض أي قيمة تانية)
     async hit(id) {
       if (DEMO) { const d = demoLoad(); d.views = d.views || {}; d.views[id] = (d.views[id] || 0) + 1; demoSave(d); return d.views[id]; }
-      const r = await fdb.ref('views/' + id).transaction(c => (c || 0) + 1);
+      const r = await (await sdk()).ref('views/' + id).transaction(c => (c || 0) + 1);
       return r.snapshot.val();
     },
-    newId() { return DEMO ? uid() : fdb.ref('posts').push().key; },
+    newId() { return DEMO ? uid() : (fdb ? fdb.ref('posts').push().key : uid()); },
     // نشر = يتكتب في posts ويتمسح من drafts. مسودة = العكس.
     // نشر في قسم عادي: posts فيها كل حاجة. نشر في قسم حصري: posts فيها العنوان بس (وعلامة locked)،
     // والنص الحقيقي في vip (مقفول، يقراه المشتركين بس). مسودة: drafts.
@@ -147,7 +171,7 @@
           const c = localStorage.getItem('khawater_demo_sub'), d = demoLoad(), r = c && d.codes && d.codes[c];
           if (r && r.active && (!r.expiresAt || r.expiresAt > Date.now())) { out.kind = 'member'; out.code = c; out.rec = r; }
         } else {
-          const u = await authReady;
+          const u = await authReadyFn();
           if (u && !u.isAnonymous) { try { await fdb.ref('codes').once('value'); out.kind = 'admin'; return out; } catch (e) {} }
           if (u) {
             const m = await fdb.ref('members/' + u.uid).once('value');
@@ -165,20 +189,20 @@
     // هل الزائر مشترك؟ (بيقرا حاجة مقفولة لا يقراها غير المشتركين)
     async isSubscriber() {
       if (DEMO) { const c = localStorage.getItem('khawater_demo_sub'); const d = demoLoad(); return !!(c && d.codes && d.codes[c] && d.codes[c].active && (!d.codes[c].expiresAt || d.codes[c].expiresAt > Date.now())); }
-      const u = await authReady; if (!u) return false;
+      const u = await authReadyFn(); if (!u) return false;
       try { const s = await fdb.ref('members/' + u.uid).once('value'); if (s.exists()) return true; } catch (e) {}
       if (!u.isAnonymous) { try { await fdb.ref('codes').once('value'); return true; } catch (e) {} }
       return false;
     },
     async vipBody(id) {
       if (DEMO) { if (!planPerms(await this.myPlan(), demoLoad().settings).vip) throw new Error('denied'); const v = (demoLoad().vip || {})[id] || {}; this.vipAudio[id] = v.audio || ''; return v.body || ''; }
-      await authReady; const s = await fdb.ref('vip/' + id).once('value'); const v = s.val() || {}; this.vipAudio[id] = v.audio || ''; return v.body || '';
+      await authReadyFn(); const s = await (await sdk()).ref('vip/' + id).once('value'); const v = s.val() || {}; this.vipAudio[id] = v.audio || ''; return v.body || '';
     },
     async redeem(code) {
       code = this.normCode(code);
       if (DEMO) { const d = demoLoad(); if (d.codes && d.codes[code] && d.codes[code].active && (!d.codes[code].expiresAt || d.codes[code].expiresAt > Date.now())) { localStorage.setItem('khawater_demo_sub', code); localStorage.setItem('khawater_code', code); return; } throw new Error('invalid'); }
-      let u = await authReady;
-      if (!u) { try { u = (await fauth.signInAnonymously()).user; } catch (e) { throw new Error('anon-off'); } }
+      let u = await authReadyFn();
+      if (!u) { try { u = (await (await ensureAuth()).signInAnonymously()).user; } catch (e) { throw new Error('anon-off'); } }
       try { await fdb.ref('members/' + u.uid).set(code); } catch (e) { throw new Error('invalid'); }
       localStorage.setItem('khawater_code', code);
     },
@@ -190,10 +214,10 @@
     async queuePush(id) { await write('pushQueue/' + id, Date.now()); },
     // ---- خواطر القراء + اشتراك الإيميل ----
     async submit(o) {
-      const id = DEMO ? uid() : fdb.ref('submissions').push().key;
+      const id = DEMO ? uid() : (await sdk()).ref('submissions').push().key;
       await write('submissions/' + id, Object.assign({ name: o.name, text: o.text, createdAt: Date.now() }, o.email ? { email: o.email } : {}));
     },
-    async submissions() { try { return toList(await read('submissions')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { return []; } },
+    async submissions(strict) { try { return toList(await read('submissions')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { if (strict) throw e; return []; } },
     async deleteSubmission(id) { await write('submissions/' + id, null); },
     // موافقة = تتحول لمسودة (من غير الإيميل) وتتمسح من الواردة
     async approveSubmission(s, categoryId) {
@@ -207,16 +231,16 @@
       email = String(email || '').trim().toLowerCase();
       await write('subscribers/' + email.replace(/\./g, ','), { e: email, t: Date.now() });
     },
-    async subscribers() { try { return toList(await read('subscribers')).sort((a, b) => b.t - a.t); } catch (e) { return []; } },
+    async subscribers(strict) { try { return toList(await read('subscribers')).sort((a, b) => b.t - a.t); } catch (e) { if (strict) throw e; return []; } },
     async deleteCategory(id) { await write('categories/' + id, null); },
     saveSettings: writeSettings,
     resetDemo() { localStorage.removeItem(LS); },
     // الدخول
-    onAuth(cb) { if (DEMO) { cb(sessionStorage.getItem('khawater_demo_in') ? { email: 'demo@example.com' } : null); } else fauth.onAuthStateChanged(cb); },
+    onAuth(cb) { if (DEMO) { cb(sessionStorage.getItem('khawater_demo_in') ? { email: 'demo@example.com' } : null); } else ensureAuth().then((a) => a.onAuthStateChanged(cb)); },
     async login(email, pass) {
       if (DEMO) { sessionStorage.setItem('khawater_demo_in', '1'); return; }
-      await fauth.signInWithEmailAndPassword(email, pass);
+      await (await ensureAuth()).signInWithEmailAndPassword(email, pass);
     },
-    async logout() { if (DEMO) { sessionStorage.removeItem('khawater_demo_in'); location.reload(); } else await fauth.signOut(); }
+    async logout() { if (DEMO) { sessionStorage.removeItem('khawater_demo_in'); location.reload(); } else await (await ensureAuth()).signOut(); }
   };
 })();

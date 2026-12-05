@@ -1,9 +1,10 @@
-let INBOX = [], SUBS = [], SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
+let INBOX_ERR = '', SUBS_ERR = '', INBOX = [], SUBS = [], SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
 const app = $('#app');
 const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 async function load() {
   [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP, PLANS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll(), DB.plans()]);
-  [SENT, PCOUNT, INBOX, SUBS] = await Promise.all([DB.pushSent(), DB.pushCount(), DB.submissions(), DB.subscribers()]);
+  INBOX_ERR = SUBS_ERR = '';
+  [SENT, PCOUNT, INBOX, SUBS] = await Promise.all([DB.pushSent(), DB.pushCount(), DB.submissions(true).catch(e => { INBOX_ERR = String((e && e.message) || e); return []; }), DB.subscribers(true).catch(e => { SUBS_ERR = String((e && e.message) || e); return []; })]);
   const fp = PLANS.find(p => p.id === 'free');
   if (fp && fp.seeded) { try { await DB.savePlan(fp); fp.seeded = false; } catch (e) {} }
   PUB = PUB.map(p => p.locked ? Object.assign({}, p, { body: (VIP[p.id] || {}).body || '', audio: (VIP[p.id] || {}).audio || '' }) : p);
@@ -73,10 +74,10 @@ function vEdit() {
 function vInbox() {
   const catSel = `<select data-cs style="width:auto;display:inline-block;padding:4px 8px;font-size:13px">${CATS.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>`;
   $('#pane').innerHTML = `<h3 style="font-family:var(--f-head);margin:6px 0 10px">خواطر وصلت من القراء</h3>` +
-    (INBOX.length ? INBOX.map(s => `<div class="inbox-item"><div class="m"><b>${esc(s.name)}</b> | <bdi>${fmtDate(s.createdAt)}</bdi>${s.email ? ' | <bdi dir="ltr">' + esc(s.email) + '</bdi>' : ''}</div><div class="tx">${esc(s.text)}</div><div class="actions" style="margin-top:8px"><button class="btn sm pri" data-ok="${esc(s.id)}">موافقة (تتحول لمسودة)</button>${catSel}<button class="btn sm dng" data-no="${esc(s.id)}">رفض وحذف</button></div></div>`).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
+    (INBOX_ERR ? `<div class="err" style="display:block">تعذر قراءة الواردة من قاعدة البيانات، فمش معناها إن مفيش خواطر. غالبا قواعد فايربيز (Rules) لسه القديمة: الصق ملف database.rules.json الجديد في Realtime Database ثم Rules واضغط Publish، وتأكد إنك داخل بحساب الأدمن.<br><bdi dir="ltr" style="font-size:12px">${esc(INBOX_ERR)}</bdi></div>` : '') + (INBOX.length ? INBOX.map(s => `<div class="inbox-item"><div class="m"><b>${esc(s.name)}</b> | <bdi>${fmtDate(s.createdAt)}</bdi>${s.email ? ' | <bdi dir="ltr">' + esc(s.email) + '</bdi>' : ''}</div><div class="tx">${esc(s.text)}</div><div class="actions" style="margin-top:8px"><button class="btn sm pri" data-ok="${esc(s.id)}">موافقة (تتحول لمسودة)</button>${catSel}<button class="btn sm dng" data-no="${esc(s.id)}">رفض وحذف</button></div></div>`).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
     `<h3 style="font-family:var(--f-head);margin:26px 0 10px">المشتركين بالإيميل (${nAr(SUBS.length)})</h3>
     <div class="actions" style="margin-top:0"><button class="btn sm pri" id="csv" ${SUBS.length ? '' : 'disabled'}>تصدير الإيميلات CSV</button></div>
-    <p class="ui" style="font-size:12px;color:var(--muted)">لما تبعت لهم، حط الإيميلات في خانة BCC عشان محدش يشوف إيميل التاني.</p>`;
+    ${SUBS_ERR ? '<div class="err" style="display:block">تعذر قراءة المشتركين (نفس سبب الـ Rules). <bdi dir="ltr" style="font-size:12px">' + esc(SUBS_ERR) + '</bdi></div>' : ''}<p class="ui" style="font-size:12px;color:var(--muted)">لما تبعت لهم، حط الإيميلات في خانة BCC عشان محدش يشوف إيميل التاني.</p>`;
   $('#pane').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
     const s = INBOX.find(x => x.id === b.dataset.ok); if (!s) return;
     const cat = b.parentElement.querySelector('[data-cs]'); b.disabled = true;
@@ -218,7 +219,7 @@ function loginView() {
 async function start() {
   $('#outBtn').hidden = false; $('#outBtn').onclick = () => DB.logout();
   try { await load(); } catch (e) { app.innerHTML = '<div class="empty">تعذر تحميل البيانات. غالباً حسابك مش هو الأدمن المكتوب في القواعد.</div>'; return; }
-  const h = location.hash.replace('#', ''); if (['posts', 'edit', 'cats', 'subs', 'plans', 'settings'].includes(h)) tab = h;
+  const h = location.hash.replace('#', ''); if (['posts', 'edit', 'cats', 'inbox', 'subs', 'plans', 'settings'].includes(h)) tab = h;
   show();
 }
 $('#themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';

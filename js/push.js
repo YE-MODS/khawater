@@ -16,10 +16,10 @@
   const paint = () => { btn.classList.toggle('on', on()); btn.textContent = on() ? '🔔' : '🔕'; btn.title = on() ? 'التنبيهات شغالة' : 'فعّل التنبيهات'; };
   paint();
   let loading = null;
-  const loadMsg = () => loading || (loading = new Promise((ok, no) => {
+  const loadMsg = () => loading || (loading = DB.sdk().then(() => new Promise((ok, no) => {
     if (window.firebase && firebase.messaging) return ok();
     const s = document.createElement('script'); s.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('load')); }; document.head.appendChild(s);
-  }));
+  })));
   const getToken = async () => {
     await loadMsg();
     if (!(await firebase.messaging.isSupported())) throw new Error('unsupported');
@@ -29,11 +29,11 @@
     return { m, token: await m.getToken({ vapidKey: vapid, serviceWorkerRegistration: reg }) };
   };
   // لو الزائر مشترك: جدّد التوكن بهدوء، واعرض الإشعار لو الصفحة مفتوحة
-  if (on() && !DB.DEMO) loadMsg().then(async () => {
+  if (on() && !DB.DEMO) addEventListener('load', () => setTimeout(() => loadMsg().then(async () => {
     const { m, token } = await getToken();
     if (token && token !== tok()) { await DB.savePushToken(token); try { const o = tok(); if (o) DB.dropPushToken(o); localStorage.setItem(K, token); } catch (e) {} }
     m.onMessage((p) => { const d = p.data || {}; toast('خاطرة جديدة: ' + (d.title || '')); });
-  }).catch(() => {});
+  }).catch(() => {}), 3000));
 
   function dlg(html) {
     const ov = document.createElement('div'); ov.className = 'ov';

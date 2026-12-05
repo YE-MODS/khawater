@@ -42,6 +42,14 @@ function wrapLines(ctx, text, maxW) {
   });
   return out;
 }
+const WM_ALPHA = { light: 0.07, medium: 0.12 };
+const footDefaults = (S) => ({ footerLine: S.siteName || 'خواطر', copyright: '© {year} ' + (S.siteName || 'خواطر') + ' - جميع الحقوق محفوظة' });
+function renderFooter(S) {
+  const d = footDefaults(S), v = (k) => String(S[k] !== undefined ? S[k] : d[k]).trim(), c = document.getElementById('credit'), r = document.getElementById('copy');
+  if (c) { c.textContent = v('footerLine').replace(/@/g, '\u200E@'); c.hidden = !c.textContent; }
+  if (r) { r.textContent = v('copyright').replace(/\{year\}/g, new Date().getFullYear()).replace(/@/g, '\u200E@'); r.hidden = !r.textContent; }
+}
+function siteUrl() { return location.host + location.pathname.replace(/(index|admin)\.html$/, '').replace(/\/$/, ''); }
 async function renderCard(post, catName, siteName, themeKey, noBrand) {
   const T = CARD_THEMES[themeKey] || CARD_THEMES.light;
   try { await Promise.all([document.fonts.load('700 60px Amiri', 'خواطر'), document.fonts.load('44px "Noto Naskh Arabic"', 'خواطر')]); } catch (e) {}
@@ -68,9 +76,28 @@ async function renderCard(post, catName, siteName, themeKey, noBrand) {
   ctx.fillStyle = T.body; ctx.font = bodyF; ctx.textAlign = center ? 'center' : 'right';
   const bx = center ? W / 2 : W - P;
   bl.forEach(l => { y += BL; if (l) ctx.fillText(l, bx, y - 20); });
-  if (!noBrand) { ctx.textAlign = 'center'; ctx.fillStyle = T.title; ctx.font = '700 46px Amiri, serif'; ctx.fillText(siteName, W / 2, H - 120);
-  ctx.fillStyle = T.muted; ctx.font = '26px "Noto Naskh Arabic", serif'; ctx.fillText(location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, ''), W / 2, H - 78); }
+  if (!noBrand) {
+    const S = window.SITE_SET || {}, l1 = String(S.sigLine1 !== undefined ? S.sigLine1 : siteName).trim(), l2 = String(S.sigLine2 !== undefined ? S.sigLine2 : siteUrl()).trim();
+    const fit = (t, tpl, size, min) => { let z = size; for (; z > min; z -= 2) { ctx.font = tpl.replace('#', z); if (ctx.measureText(t).width <= maxW) return t; } ctx.font = tpl.replace('#', min); if (ctx.measureText(t).width <= maxW) return t; let c = t; while (c.length > 1 && ctx.measureText(c + '…').width > maxW) c = c.slice(0, -1); return c + '…'; };
+    ctx.textAlign = 'center';
+    const dir = (t) => /[\u0600-\u06FF]/.test(t) ? 'rtl' : 'ltr', fx = (t) => t.replace(/@/g, '\u200E@');
+    const y1 = l1 && l2 ? H - 128 : H - 96, y2 = l1 && l2 ? H - 74 : H - 96;
+    if (l1) { ctx.fillStyle = T.title; const t = fit(l1, '700 #px Amiri, serif', 46, 26); ctx.direction = dir(t); ctx.fillText(fx(t), W / 2, y1); }
+    if (l2) { ctx.fillStyle = T.muted; const t = fit(l2, '#px "Noto Naskh Arabic", serif', 26, 16); ctx.direction = dir(t); ctx.fillText(fx(t), W / 2, y2); }
+    ctx.direction = 'inherit';
+  }
   else { ctx.textAlign = 'center'; ctx.fillStyle = T.frame; ctx.font = '30px "Noto Naskh Arabic", serif'; ctx.fillText('✦  ✦  ✦', W / 2, H - 96); }
+  if (!noBrand) {
+    const S = window.SITE_SET || {}, wt = String(S.wmText !== undefined ? S.wmText : siteName).trim(), wa = WM_ALPHA[S.wmLevel || 'light'];
+    if (wt && wa) {
+      ctx.save(); ctx.beginPath(); ctx.rect(62, 62, W - 124, H - 62 - 175); ctx.clip();
+      ctx.globalAlpha = wa; ctx.fillStyle = T.body; ctx.font = '700 56px Amiri, "Noto Naskh Arabic", serif'; ctx.textAlign = 'center'; ctx.direction = /[\u0600-\u06FF]/.test(wt) ? 'rtl' : 'ltr';
+      const tw = ctx.measureText(wt).width, sx = tw + 150, sy = 200, R = Math.hypot(W, H);
+      ctx.translate(W / 2, (H - 175) / 2); ctx.rotate(-Math.PI / 6);
+      for (let r = -Math.ceil(R / sy); r <= Math.ceil(R / sy); r++) for (let c = -Math.ceil(R / sx) - 1; c <= Math.ceil(R / sx) + 1; c++) ctx.fillText(wt, c * sx + (r % 2 ? sx / 2 : 0), r * sy);
+      ctx.restore(); ctx.direction = 'rtl';
+    }
+  }
   return cv;
 }
 async function openShareImage(post, catName, siteName, sub) {

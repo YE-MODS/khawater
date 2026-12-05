@@ -20,13 +20,18 @@ function chips(active) {
     ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
 }
 // بوستات مشابهة: ٣ من نفس القسم (الأحدث أولا)، ولو أقل من ٣ نكمل بأحدث بوستات الموقع
+// رابط حقيقي للبوست (بيتحول لـ #/p/ لو الصفحة لسه ما اتولدتش، من 404.html)
+function postUrl(id) { return /^https?:/.test(location.protocol) ? location.origin + location.pathname.replace(/(\/p\/[^/]*\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') + 'p/' + encodeURIComponent(id) + '/' : location.href; }
 function relatedHtml(p) {
   let r = POSTS.filter(x => x.id !== p.id && x.categoryId === p.categoryId).slice(0, 3);
   if (r.length < 3) r = r.concat(POSTS.filter(x => x.id !== p.id && !r.includes(x)).slice(0, 3 - r.length));
   return r.length ? `<section class="rel"><h2>اقرأ كمان</h2><div class="grid">${r.map(card).join('')}</div></section>` : '';
 }
 function route() {
-  const h = location.hash.replace(/^#\/?/, ''), [t, id] = h.split('/');
+  const h = location.hash.replace(/^#\/?/, '');
+  let [t, id] = h.split('/');
+  // رابط حقيقي للبوست (/p/<id>/) من غير #: نفس صفحة البوست
+  if (!h) { const m = location.pathname.match(/\/p\/([^/]+)\/?$/); if (m) { t = 'p'; try { id = decodeURIComponent(m[1]); } catch (e) { id = m[1]; } } }
   const app = $('#app'); window.scrollTo(0, 0);
   if (t === 'p') {
     const p = POSTS.find(x => x.id === id); chips(p && p.categoryId);
@@ -49,7 +54,7 @@ function route() {
     if (!seen) DB.hit(p.id).then(n => { VIEWS[p.id] = n; const e = $('#vc'); if (e) e.textContent = nAr(n); }).catch(() => { try { sessionStorage.removeItem(k); } catch (e) {} });
     const txt = () => full.title + '\n\n' + full.body;
     $('#cp').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(txt()) : Promise.reject()).then(() => toast('تم النسخ'), () => toast('تعذر النسخ')); };
-    $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: location.href }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(location.href), toast('تم نسخ الرابط'));
+    $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: postUrl(p.id) }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(postUrl(p.id)), toast('تم نسخ الرابط'));
     return;
   }
   if (t === 'latest' || t === 'top' || t === 'fav' || t === 'about') {

@@ -30,8 +30,8 @@ function vPosts() {
   $('#smap').onclick = () => {
     const base = location.origin + location.pathname.replace(/[^/]*$/, ''), d = ms => new Date(ms).toISOString().slice(0, 10);
     const u = (loc, ms) => `  <url><loc>${esc(loc)}</loc>${ms ? `<lastmod>${d(ms)}</lastmod>` : ''}</url>`;
-    const posts = PUB.slice().sort((a, b) => b.createdAt - a.createdAt);
-    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + [u(base, posts.length ? posts[0].createdAt : Date.now())].concat(posts.map(p => u(base + '#/p/' + p.id, p.createdAt))).join('\n') + '\n</urlset>\n';
+    const posts = PUB.filter(p => !p.locked).sort((a, b) => b.createdAt - a.createdAt);
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + [u(base, posts.length ? posts[0].createdAt : Date.now())].concat(posts.map(p => u(base + 'p/' + p.id + '/', p.createdAt))).join('\n') + '\n</urlset>\n';
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' })); a.download = 'sitemap.xml'; a.click(); toast('نزل sitemap.xml (' + nAr(posts.length + 1) + ' رابط)');
   };
   $('#pane').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = all.find(p => p.id === b.dataset.e); tab = 'edit'; show(); });

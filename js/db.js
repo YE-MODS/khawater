@@ -20,7 +20,7 @@
       v2: { title: 'رسالة إلى قلب متعب', categoryId: 'vip', createdAt: now - 30 * 3600000, body: 'محتوى حصري للمشتركين', locked: true, cover: '' },
       p6: { title: 'صباح الخير', categoryId: 'islami', createdAt: now - 9 * DAY, body: 'أصبحنا وأصبح الملك لله. اللهم ما أصبح بنا من نعمة فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر.', cover: '' }
     },
-    codes: { 'KH7M-4QXR': { label: 'مشترك تجريبي', active: true, createdAt: now - 5 * DAY }, 'KHB2-9TWP': { label: 'أحمد', active: false, createdAt: now - 9 * DAY } },
+    codes: { 'KH7M-4QXR': { label: 'مشترك تجريبي', active: true, createdAt: now - 5 * DAY, expiresAt: now + 25 * DAY }, 'KHB2-9TWP': { label: 'أحمد', active: false, createdAt: now - 9 * DAY, expiresAt: now + 21 * DAY }, 'KHEX-2222': { label: 'منتهي', active: true, createdAt: now - 40 * DAY, expiresAt: now - 10 * DAY } },
     members: { m1: 'KH7M-4QXR', m2: 'KH7M-4QXR' },
     vip: { v1: { body: 'هذا نص حصري للمشتركين فقط.\n\nيظهر هنا النص الكامل للخاطرة بعد تفعيل الكود.' }, v2: { body: 'خاطرة ثانية حصرية.\n\nلا تظهر لغير المشتركين أبداً.' } },
     views: { p1: 128, p2: 340, p3: 57, p4: 91, p5: 214, p6: 33 },
@@ -95,12 +95,12 @@
     async codes() { try { return toList(await read('codes')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { return []; } },
     async members() { try { return await read('members'); } catch (e) { return {}; } },
     genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(8); crypto.getRandomValues(r); const t = Array.from(r, x => A[x % A.length]).join(''); return t.slice(0, 4) + '-' + t.slice(4); },
-    async saveCode(c) { await write('codes/' + c.id, { label: c.label, active: !!c.active, createdAt: c.createdAt }); },
+    async saveCode(c) { await write('codes/' + c.id, Object.assign({ label: c.label, active: !!c.active, createdAt: c.createdAt }, c.expiresAt ? { expiresAt: c.expiresAt } : {})); },
     async deleteCode(id) { await write('codes/' + id, null); },
     normCode(t) { const x = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); return x.length === 8 ? x.slice(0, 4) + '-' + x.slice(4) : x; },
     // هل الزائر مشترك؟ (بيقرا حاجة مقفولة لا يقراها غير المشتركين)
     async isSubscriber() {
-      if (DEMO) { const c = localStorage.getItem('khawater_demo_sub'); const d = demoLoad(); return !!(c && d.codes && d.codes[c] && d.codes[c].active); }
+      if (DEMO) { const c = localStorage.getItem('khawater_demo_sub'); const d = demoLoad(); return !!(c && d.codes && d.codes[c] && d.codes[c].active && (!d.codes[c].expiresAt || d.codes[c].expiresAt > Date.now())); }
       const u = await authReady; if (!u) return false;
       try { const s = await fdb.ref('members/' + u.uid).once('value'); if (s.exists()) return true; } catch (e) {}
       if (!u.isAnonymous) { try { await fdb.ref('codes').once('value'); return true; } catch (e) {} }
@@ -112,10 +112,11 @@
     },
     async redeem(code) {
       code = this.normCode(code);
-      if (DEMO) { const d = demoLoad(); if (d.codes && d.codes[code] && d.codes[code].active) { localStorage.setItem('khawater_demo_sub', code); return; } throw new Error('invalid'); }
+      if (DEMO) { const d = demoLoad(); if (d.codes && d.codes[code] && d.codes[code].active && (!d.codes[code].expiresAt || d.codes[code].expiresAt > Date.now())) { localStorage.setItem('khawater_demo_sub', code); localStorage.setItem('khawater_code', code); return; } throw new Error('invalid'); }
       let u = await authReady;
       if (!u) { try { u = (await fauth.signInAnonymously()).user; } catch (e) { throw new Error('anon-off'); } }
       try { await fdb.ref('members/' + u.uid).set(code); } catch (e) { throw new Error('invalid'); }
+      localStorage.setItem('khawater_code', code);
     },
     async deleteCategory(id) { await write('categories/' + id, null); },
     saveSettings: writeSettings,

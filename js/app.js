@@ -9,7 +9,7 @@ const ENDED = () => !!localStorage.getItem('khawater_code');
 const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
 const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 function card(p) {
-  const ex = p.body.replace(/\s+/g, ' ').slice(0, 160);
+  const ex = shownBody(p.title, p.body).replace(/\s+/g, ' ').slice(0, 160);
   return `<a class="card" href="${esc(L('#/p/' + p.id))}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
 }
 const catCount = (id) => POSTS.filter(p => p.categoryId === id).length;
@@ -77,23 +77,23 @@ function route() {
     const p = POSTS.find(x => x.id === id); chips(p && p.categoryId);
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="' + esc(L('#/')) + '">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
-    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
+    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(shownBody(p.title, p.body))}</div>
     <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="ls">🔊 استمع</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
-    listenInit($('#ls'), () => full.title + '\n\n' + full.body, () => full.audio || (DB.vipAudio || {})[p.id] || (full.locked ? '' : genAudioUrl(p.id, full.title + '\n\n' + full.body)), p.id);
+    listenInit($('#ls'), () => readText(full), () => full.audio || (DB.vipAudio || {})[p.id] || (full.locked ? '' : genAudioUrl(p.id, readText(full))), p.id);
     $('#fv').onclick = () => { $('#fv').textContent = toggleFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'; };
     if ($('#im')) $('#im').onclick = () => openShareImage(full, catName(p.categoryId), SET.siteName, { noWatermark: PERMS.noWatermark, noSignature: PERMS.noSignature, subName: PERMS.subName ? subDisplayName(MP) : '' });
     { const ub = $('#upb'); if (ub) ub.onclick = codeDialog; }
     if (p.locked) {
       $('.actions', app).hidden = true;
-      DB.vipBody(p.id).then(b => { full = Object.assign({}, p, { body: b, locked: false }); $('#bd').innerHTML = paragraphs(b); $('.actions', app).hidden = false; })
+      DB.vipBody(p.id).then(b => { full = Object.assign({}, p, { body: b, locked: false }); $('#bd').innerHTML = paragraphs(shownBody(p.title, b)); $('.actions', app).hidden = false; })
         .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>' + (MEMBER() ? 'خطتك لا تشمل الأقسام الحصرية' : ENDED() ? 'انتهى اشتراكك' : 'محتوى حصري للمشتركين') + '</b><p>' + (MEMBER() ? 'اطلب ترقية اشتراكك عشان تقرأ الخاطرة كاملة.' : ENDED() ? 'جدّد اشتراكك أو اكتب كود جديد عشان تكمل قراءة الأقسام الحصرية.' : 'اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.') + '</p><button class="btn pri" id="lkb">' + (ENDED() || MEMBER() ? 'كود جديد' : 'عندي كود') + '</button>' + ((ENDED() || MEMBER()) && waLink(SET) ? ' <a class="btn" href="' + esc(waLink(SET)) + '" target="_blank" rel="noopener">جدّد على واتساب</a>' : '') + '</div>'; $('#lkb').onclick = codeDialog; });
     }
     // مشاهدة واحدة لكل زائر لكل بوست في الجلسة الواحدة (تتصفر لما يقفل المتصفح)
     const k = 'kv_' + p.id;
     let seen = false; try { seen = !!sessionStorage.getItem(k); if (!seen) sessionStorage.setItem(k, '1'); } catch (e) {}
     if (!seen) DB.hit(p.id).then(n => { VIEWS[p.id] = n; const e = $('#vc'); if (e) e.textContent = nAr(n); }).catch(() => { try { sessionStorage.removeItem(k); } catch (e) {} });
-    const txt = () => full.title + '\n\n' + full.body;
+    const txt = () => readText(full);
     $('#cp').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(txt()) : Promise.reject()).then(() => toast('تم النسخ'), () => toast('تعذر النسخ')); };
     $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: postUrl(p.id) }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(postUrl(p.id)), toast('تم نسخ الرابط'));
     return;

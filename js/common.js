@@ -132,14 +132,14 @@ async function renderCard(post, catName, siteName, themeKey, o) {
   ctx.direction = 'rtl';
   const titleF = '700 70px Amiri, "Noto Naskh Arabic", serif', bodyF = '42px "Noto Naskh Arabic", Amiri, serif';
   ctx.font = titleF; const tl = wrapLines(ctx, post.title, maxW);
-  ctx.font = bodyF; const bl = wrapLines(ctx, post.body, maxW);
+  ctx.font = bodyF; const PB = shownBody(post.title, post.body), bl = wrapLines(ctx, PB, maxW);
   const TL = 108, BL = 80;
   const H = Math.max(1080, 150 + 60 + 40 + tl.length * TL + 70 + bl.length * BL + (!showSig ? 130 : subNm ? 170 : 200));
   cv.width = W; cv.height = H; ctx = cv.getContext('2d'); ctx.direction = 'rtl';
   ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = T.frame; ctx.lineWidth = 3; ctx.strokeRect(40, 40, W - 80, H - 80);
   ctx.lineWidth = 1; ctx.strokeRect(54, 54, W - 108, H - 108);
-  const center = bl.length <= 9 && post.body.length < 420;
+  const center = bl.length <= 9 && PB.length < 420;
   let y = 150;
   ctx.textAlign = 'center'; ctx.fillStyle = T.frame; ctx.font = '30px "Noto Naskh Arabic", serif';
   ctx.fillText('✦  ✦  ✦', W / 2, y); y += 56;
@@ -231,6 +231,7 @@ function waLink(S) {
   return 'https://wa.me/' + p + '?text=' + encodeURIComponent((S && S.contactText) || '');
 }
 
+const readText = (p) => p.title + '\n\n' + shownBody(p.title, p.body);
 // ============ قراءة الخاطرة بصوت ============
 // 1) لو البوست ليه ملف صوتي: بيتشغل. 2) غير كده: صوت الجهاز (Web Speech) من غير أي سيرفر.
 let LSN = null;

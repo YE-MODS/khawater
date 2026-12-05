@@ -43,6 +43,15 @@
     if (t.length > max) { const k = t.lastIndexOf(' ', max); t = t.slice(0, k > max * 0.5 ? k : max).replace(/[\s.,،؛:؟?!]+$/, '') + '…'; }
     return t;
   }
+// النص اللي بيتعرض/بيتقرا: لو العنوان مشتق من أول سطر (والسطر كله اتحط عنوان من غير قص) بنشيل السطر ده من أول النص. غير كده النص زي ما هو.
+  function shownBody(title, body) {
+    const b = String(body == null ? '' : body), lines = b.split('\n'), i = lines.findIndex(x => x.trim());
+    if (i < 0) return b;
+    const clean = lines[i].trim().replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim();
+    if (clean.length > 60 || String(title == null ? '' : title).trim() !== clean) return b;
+    const rest = lines.slice(i + 1).join('\n').replace(/^\s+/, '');
+    return rest.trim() ? rest : b;
+  }
   const withTitle = (p) => (p.title && String(p.title).trim()) ? p : Object.assign({}, p, { title: deriveTitle(p.body) || 'خاطرة' });
   const toList = (o) => Object.keys(o || {}).map(k => Object.assign({ id: k }, o[k]));
   let fdb = null, fauth = null;
@@ -64,8 +73,9 @@
     return fdb.ref('settings').set(obj);
   }
 
+  window.shownBody = shownBody;
   window.DB = {
-    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {}, deriveTitle,
+    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {}, deriveTitle, shownBody,
     async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '', contactPhone: '201033838648', contactText: 'السلام عليكم، عايز أشترك في خواطر وآخد كود الاشتراك.', sponsorOn: '', sponsorName: '', sponsorText: '', sponsorUrl: '', sponsorImage: '' }, await read('settings')); },
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).map(withTitle).sort((a, b) => b.createdAt - a.createdAt); },

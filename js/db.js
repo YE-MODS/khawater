@@ -35,6 +35,15 @@
   const LS = 'khawater_demo_v1';
   const demoLoad = () => { try { return JSON.parse(localStorage.getItem(LS)) || JSON.parse(JSON.stringify(SEED)); } catch (e) { return JSON.parse(JSON.stringify(SEED)); } };
   const demoSave = (d) => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) {} };
+// العنوان بيتاخد تلقائي من أول سطر في النص: أول سطر مش فاضي، من غير علامات في الأول، ومقصوص عند آخر كلمة كاملة لو طويل
+  function deriveTitle(body, max) {
+    max = max || 60;
+    const line = String(body == null ? '' : body).split(/\n/).map(x => x.trim()).find(x => x) || '';
+    let t = line.replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim();
+    if (t.length > max) { const k = t.lastIndexOf(' ', max); t = t.slice(0, k > max * 0.5 ? k : max).replace(/[\s.,،؛:؟?!]+$/, '') + '…'; }
+    return t;
+  }
+  const withTitle = (p) => (p.title && String(p.title).trim()) ? p : Object.assign({}, p, { title: deriveTitle(p.body) || 'خاطرة' });
   const toList = (o) => Object.keys(o || {}).map(k => Object.assign({ id: k }, o[k]));
   let fdb = null, fauth = null;
   if (!DEMO) { firebase.initializeApp(cfg); fdb = firebase.database(); fauth = firebase.auth ? firebase.auth() : null; }
@@ -56,11 +65,11 @@
   }
 
   window.DB = {
-    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {},
+    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {}, deriveTitle,
     async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '', contactPhone: '201033838648', contactText: 'السلام عليكم، عايز أشترك في خواطر وآخد كود الاشتراك.', sponsorOn: '', sponsorName: '', sponsorText: '', sponsorUrl: '', sponsorImage: '' }, await read('settings')); },
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
-    async posts() { return toList(await read('posts')).sort((a, b) => b.createdAt - a.createdAt); },
-    async drafts() { return toList(await read('drafts')).sort((a, b) => b.createdAt - a.createdAt); },
+    async posts() { return toList(await read('posts')).map(withTitle).sort((a, b) => b.createdAt - a.createdAt); },
+    async drafts() { return toList(await read('drafts')).map(withTitle).sort((a, b) => b.createdAt - a.createdAt); },
     async resetViews(id) { await write('views/' + id, null); },
     async views() { try { return await read('views'); } catch (e) { return {}; } },
     // عدّاد المشاهدات: زيادة واحدة بس (القواعد ترفض أي قيمة تانية)

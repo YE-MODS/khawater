@@ -47,7 +47,7 @@ function vPosts() {
 }
 function vEdit() {
   const p = editing || { id: DB.newId(), title: '', body: '', categoryId: (CATS[0] || {}).id || '', cover: '', createdAt: Date.now(), pub: 0 };
-  $('#pane').innerHTML = `<div class="panel"><label>العنوان</label><input id="t" maxlength="200" value="${esc(p.title)}">
+  $('#pane').innerHTML = `<div class="panel">
   <div class="row2"><div><label>القسم</label><select id="c">${CATS.map(c => `<option value="${esc(c.id)}" ${c.id === p.categoryId ? 'selected' : ''}>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('')}</select></div>
   <div><label>رابط صورة الغلاف (اختياري)</label><input id="v" dir="ltr" placeholder="https://..." value="${esc(p.cover && p.cover.indexOf('demo:') ? p.cover : '')}"></div></div>
   <label>صورة مشاركة مخصصة (اختياري، لو موجودة بتتستخدم بدل الصورة اللي بتتولد تلقائي)</label><input id="si" dir="ltr" placeholder="https://..." value="${esc(p.shareImg || '')}">
@@ -56,8 +56,10 @@ function vEdit() {
   <div class="err" id="er"></div>
   <div class="actions"><button class="btn pri" id="pub">نشر</button><button class="btn" id="dr">حفظ كمسودة</button>${editing ? '<button class="btn" id="up">إلغاء النشر</button>' : ''}</div></div>`;
   const save = async (publish) => {
-    const t = $('#t').value.trim(), b = $('#b').value.trim(), v = $('#v').value.trim(), si = $('#si').value.trim(), au = $('#au').value.trim(), er = $('#er');
-    if (!t || !b) { er.textContent = 'العنوان والنص مطلوبين.'; return; }
+    const b = $('#b').value.trim(), v = $('#v').value.trim(), si = $('#si').value.trim(), au = $('#au').value.trim(), er = $('#er');
+    if (!b) { er.textContent = 'النص مطلوب.'; return; }
+    // العنوان تلقائي من أول سطر. لو المنشور القديم عنوانه مكتوب بإيد (مش من أول سطر) بنسيبه زي ما هو
+    const old = (p.title || '').trim(), t = (editing && old && old !== DB.deriveTitle(p.body || '')) ? old : (DB.deriveTitle(b) || 'خاطرة');
     if (!$('#c').value) { er.textContent = 'اعمل قسم الأول من تبويب الأقسام.'; return; }
     if (v && !/^https?:\/\//i.test(v)) { er.textContent = 'رابط الصورة لازم يبدأ بـ https://'; return; }
     if (si && !/^https:\/\//i.test(si)) { er.textContent = 'رابط صورة المشاركة لازم يبدأ بـ https://'; return; }

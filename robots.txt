@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ye-mods.github.io/khawater/sitemap.xml

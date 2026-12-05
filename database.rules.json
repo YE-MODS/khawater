@@ -33,6 +33,7 @@
         "createdAt": { ".validate": "newData.isNumber()" },
         "sort": { ".validate": "newData.isNumber()" },
         "cover": { ".validate": "newData.isString() && newData.val().length <= 600" },
+        "shareImg": { ".validate": "newData.isString() && newData.val().length <= 600" },
         "locked": { ".validate": "newData.isBoolean()" },
         "$other": { ".validate": false }
       }

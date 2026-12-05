@@ -55,7 +55,7 @@ header.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(
 footer .credit{margin-top:18px;font-family:var(--f-title,Amiri,serif);font-size:19px;font-weight:700;color:var(--accent)}
 footer .copyr{margin-top:6px;font-family:var(--f-ui);font-size:12.5px}
 footer{border-top:1px solid var(--line);text-align:center;padding:26px 0;color:var(--muted);font-size:15px}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 20px;border-radius:99px;font-family:var(--f-ui);font-size:14px;z-index:20}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);box-sizing:border-box;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-family:var(--f-ui);font-size:14px;line-height:1.7;text-align:center;overflow-wrap:anywhere;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:60}
 /* admin */
 .ui{font-family:var(--f-ui)}
 .login{max-width:380px;margin:60px auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:var(--shadow)}
@@ -153,3 +153,5 @@ header.top{animation:fade .4s both}
 .inbox-item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
 .inbox-item .tx{white-space:pre-wrap;font-family:var(--f-body);font-size:17px;line-height:1.9;margin:6px 0}
 .inbox-item .m{font-family:var(--f-ui);font-size:12px;color:var(--muted)}
+
+.lsnote{margin-top:10px;max-width:520px;font-family:var(--f-ui);font-size:13px;line-height:1.8;color:var(--muted);background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px 12px}

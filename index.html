@@ -16,7 +16,7 @@
 <script>(function(){var s=document.getElementById('splash');try{if(sessionStorage.getItem('khawater_splash')){s.remove();return}sessionStorage.setItem('khawater_splash','1')}catch(e){}var rm=matchMedia('(prefers-reduced-motion:reduce)').matches,d=0;function go(){if(d)return;d=1;s.classList.add('out');setTimeout(function(){s.remove()},rm?100:450)}setTimeout(go,rm?500:1500);s.addEventListener('click',go)})()</script>
 <div id="upd"></div>
 <header class="top"><div class="wrap">
- <div class="row"><a href="#/" class="brand"><img class="brand-i" src="img/icon.svg" width="40" height="40" alt=""><span id="siteName">خواطر</span></a>
+ <div class="row"><a href="./" class="brand"><img class="brand-i" src="img/icon.svg" width="40" height="40" alt=""><span id="siteName">خواطر</span></a>
  <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="تبديل الوضع">☾</button></div>
  <nav class="chips" id="chips"></nav></div></header>
 <main class="wrap" id="app"></main>

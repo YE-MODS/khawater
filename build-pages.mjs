@@ -27,45 +27,82 @@ const list = Object.entries(posts)
   .filter(([id, p]) => /^[A-Za-z0-9_-]{1,60}$/.test(id) && p && typeof p.title === 'string' && Number.isFinite(p.createdAt))
   .map(([id, p]) => ({ id, ...p })).sort((a, b) => b.createdAt - a.createdAt);
 
-const outP = path.join(ROOT, 'p');
-fs.mkdirSync(outP, { recursive: true });
-fs.writeFileSync(path.join(outP, '.gitkeep'), '');
-const keep = new Set(list.map((p) => p.id));
-for (const d of fs.readdirSync(outP, { withFileTypes: true })) if (d.isDirectory() && !keep.has(d.name)) fs.rmSync(path.join(outP, d.name), { recursive: true, force: true });
 
-const urls = [`  <url><loc>${esc(SITE)}</loc><lastmod>${iso(list.length ? list[0].createdAt : Date.now())}</lastmod></url>`];
-for (const p of list) {
-  const cat = (cats[p.categoryId] || {}).name || '';
-  const locked = p.locked === true;
-  const url = `${SITE}p/${p.id}/`;
-  const title = `${p.title} | ${siteName}`;
-  const desc = locked ? 'محتوى حصري للمشتركين في ' + siteName : clip(p.body, 155);
-  const img = /^https:\/\//.test(p.shareImg || '') ? p.shareImg : /^https:\/\//.test(p.cover || '') ? p.cover : SITE + 'og.png';
-  const head = [
-    `<base href="../../">`,
-    `<link rel="canonical" href="${esc(url)}">`,
-    `<meta name="robots" content="${locked ? 'noindex,follow' : 'index,follow'}">`,
-  ].join('\n');
-  const ld = locked ? '' : `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, inLanguage: 'ar', datePublished: new Date(p.createdAt).toISOString(), mainEntityOfPage: url, image: img, publisher: { '@type': 'Organization', name: siteName } }).replace(/</g, '\\u003c')}</script>`;
-  const body = locked
-    ? `<div class="lockbox"><div class="lk">🔒</div><b>محتوى حصري للمشتركين</b></div>`
-    : `<div class="body">${paragraphs(p.body)}</div>`;
-  const pre = `<article class="post"><a class="back" href="#/">← ${esc(cat || siteName)}</a><span class="tag">${esc(cat)}${cat ? ' | ' : ''}<bdi>${fmt(p.createdAt)}</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div>${body}</article>`;
+// نضّف الصفحات القديمة المتولدة (اللي اتمسحت من قاعدة البيانات)، وسيب غيرها
+const gen = (rel) => path.join(ROOT, rel);
+const wipe = (dir, keepNames) => {
+  fs.mkdirSync(gen(dir), { recursive: true });
+  for (const d of fs.readdirSync(gen(dir), { withFileTypes: true })) if (d.isDirectory() && !keepNames.has(d.name)) fs.rmSync(path.join(gen(dir), d.name), { recursive: true, force: true });
+};
+const unlocked = list.filter((p) => p.locked !== true);
+const catList = Object.entries(cats).filter(([id, c]) => /^[A-Za-z0-9_-]{1,60}$/.test(id) && c && typeof c.name === 'string').map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.order || 0) - (b.order || 0));
+wipe('p', new Set(list.map((p) => p.id)));
+wipe('c', new Set(catList.map((c) => c.id)));
+fs.writeFileSync(gen('p/.gitkeep'), '');
+
+// صفحة واحدة: نسخة من index.html (فيها الموقع كامل) + SEO + محتوى جاهز للقراءة من غير JS
+function emit(rel, o) {
+  const depth = rel.split('/').length, url = SITE + rel + '/';
+  const base = '../'.repeat(depth);
+  const desc = o.desc, img = o.img || SITE + 'og.png';
   let h = index;
-  h = h.replace('<head>', '<head>\n' + head);
-  h = h.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
+  h = h.replace('<head>', `<head>\n<base href="${base}">\n<link rel="canonical" href="${esc(url)}">\n<meta name="robots" content="${o.noindex ? 'noindex,follow' : 'index,follow'}">`);
+  h = h.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(o.title)}</title>`);
   h = h.replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${esc(desc)}">`);
-  h = h.replace(/<meta property="og:type"[^>]*>/, '<meta property="og:type" content="article">');
-  h = h.replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(p.title)}">`);
+  h = h.replace(/<meta property="og:type"[^>]*>/, `<meta property="og:type" content="${o.type || 'website'}">`);
+  h = h.replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(o.ogTitle || o.title)}">`);
   h = h.replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(desc)}">`);
   h = h.replace(/<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${esc(url)}">`);
   h = h.replace(/<meta property="og:image" content="[^"]*">(<meta property="og:image:width"[^>]*><meta property="og:image:height"[^>]*>)?/, `<meta property="og:image" content="${esc(img)}">`);
   h = h.replace(/<meta name="twitter:image"[^>]*>/, `<meta name="twitter:image" content="${esc(img)}">`);
-  h = h.replace('</head>', ld + '</head>');
-  h = h.replace('<main class="wrap" id="app"></main>', `<main class="wrap" id="app">${pre}</main>`);
-  fs.mkdirSync(path.join(outP, p.id), { recursive: true });
-  fs.writeFileSync(path.join(outP, p.id, 'index.html'), h);
-  if (!locked) urls.push(`  <url><loc>${esc(url)}</loc><lastmod>${iso(p.createdAt)}</lastmod></url>`);
+  h = h.replace('</head>', (o.ld || '') + '</head>');
+  h = h.replace('<main class="wrap" id="app"></main>', `<main class="wrap" id="app">${o.pre}</main>`);
+  fs.mkdirSync(gen(rel), { recursive: true });
+  fs.writeFileSync(gen(rel + '/index.html'), h);
 }
-fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n');
-console.log(`تم: ${list.length} صفحة بوست، ${urls.length} رابط في sitemap.xml`);
+const hero = (h1, extra = '') => `<section class="hero"><h1>${esc(h1)}</h1>${extra}<div class="orn">✦ ✦ ✦</div></section>`;
+const links = (arr) => arr.length ? `<ul class="pre-list">${arr.map((p) => `<li><a href="p/${p.id}/">${esc(p.title)}</a> <small>${fmt(p.createdAt)}</small></li>`).join('')}</ul>` : '';
+
+const urls = [];
+const addUrl = (loc, ms) => urls.push(`  <url><loc>${esc(loc)}</loc>${ms ? `<lastmod>${iso(ms)}</lastmod>` : ''}</url>`);
+addUrl(SITE, list.length ? list[0].createdAt : Date.now());
+
+// البوستات
+for (const p of list) {
+  const cat = (cats[p.categoryId] || {}).name || '';
+  const locked = p.locked === true, url = `${SITE}p/${p.id}/`;
+  const img = /^https:\/\//.test(p.shareImg || '') ? p.shareImg : /^https:\/\//.test(p.cover || '') ? p.cover : SITE + 'og.png';
+  const ld = locked ? '' : `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, inLanguage: 'ar', datePublished: new Date(p.createdAt).toISOString(), mainEntityOfPage: url, image: img, publisher: { '@type': 'Organization', name: siteName } }).replace(/</g, '\\u003c')}</script>`;
+  const body = locked ? `<div class="lockbox"><div class="lk">🔒</div><b>محتوى حصري للمشتركين</b></div>` : `<div class="body">${paragraphs(p.body)}</div>`;
+  emit('p/' + p.id, {
+    title: `${p.title} | ${siteName}`, ogTitle: p.title, type: 'article', img, ld, noindex: locked,
+    desc: locked ? 'محتوى حصري للمشتركين في ' + siteName : clip(p.body, 155),
+    pre: `<article class="post"><a class="back" href="./">← ${esc(cat || siteName)}</a><span class="tag">${esc(cat)}${cat ? ' | ' : ''}<bdi>${fmt(p.createdAt)}</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div>${body}</article>`,
+  });
+  if (!locked) addUrl(url, p.createdAt);
+}
+
+// الأقسام (القسم الحصري: صفحته موجودة بس noindex ومش في sitemap)
+for (const c of catList) {
+  const inCat = unlocked.filter((p) => p.categoryId === c.id), ex = c.exclusive === true;
+  emit('c/' + c.id, {
+    title: `${c.name} | ${siteName}`, noindex: ex,
+    desc: ex ? 'قسم حصري للمشتركين في ' + siteName : `بوستات ${c.name} على ${siteName}` + (inCat.length ? `: ${inCat.slice(0, 3).map((p) => p.title).join('، ')}` : ''),
+    pre: hero(c.name) + (ex ? '' : links(inCat)),
+  });
+  if (!ex) addUrl(`${SITE}c/${c.id}/`, inCat.length ? inCat[0].createdAt : 0);
+}
+
+// من نحن
+const aboutTxt = (set.about || 'خواطر مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.').toString();
+emit('about', { title: `من نحن | ${siteName}`, desc: clip(aboutTxt, 155), pre: `${hero('من نحن')}<article class="post" style="padding-top:6px"><div class="body">${paragraphs(aboutTxt)}</div></article>` });
+addUrl(SITE + 'about/', 0);
+
+// أحدث / الأكثر قراءة / المفضلة: موجودة عشان الرفرش والرجوع يشتغلوا، بس noindex ومش في sitemap
+// (أحدث = نفس الرئيسية، الأكثر قراءة بتتغير مع المشاهدات، المفضلة شخصية لصاحب الجهاز)
+emit('latest', { title: `أحدث البوستات | ${siteName}`, desc: `أحدث بوستات ${siteName}`, noindex: true, pre: hero('أحدث البوستات') });
+emit('top', { title: `الأكثر قراءة | ${siteName}`, desc: `الأكثر قراءة في ${siteName}`, noindex: true, pre: hero('الأكثر قراءة') });
+emit('fav', { title: `المفضلة | ${siteName}`, desc: `بوستاتك المفضلة في ${siteName}`, noindex: true, pre: hero('المفضلة') });
+
+fs.writeFileSync(gen('sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n');
+console.log(`تم: ${list.length} بوست، ${catList.length} قسم، + about/latest/top/fav، و ${urls.length} رابط في sitemap.xml`);

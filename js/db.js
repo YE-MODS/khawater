@@ -56,7 +56,7 @@
   }
 
   window.DB = {
-    DEMO, PERM_KEYS, LOCKED_TEXT,
+    DEMO, PERM_KEYS, LOCKED_TEXT, vipAudio: {},
     async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '', contactPhone: '201033838648', contactText: 'السلام عليكم، عايز أشترك في خواطر وآخد كود الاشتراك.', sponsorOn: '', sponsorName: '', sponsorText: '', sponsorUrl: '', sponsorImage: '' }, await read('settings')); },
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).sort((a, b) => b.createdAt - a.createdAt); },
@@ -74,11 +74,11 @@
     // نشر في قسم عادي: posts فيها كل حاجة. نشر في قسم حصري: posts فيها العنوان بس (وعلامة locked)،
     // والنص الحقيقي في vip (مقفول، يقراه المشتركين بس). مسودة: drafts.
     async savePost(p, publish, exclusive) {
-      const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}) };
+      const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}), ...(p.audio ? { audio: p.audio } : {}) };
       if (!publish) { await write('drafts/' + p.id, rec); await write('posts/' + p.id, null); await write('vip/' + p.id, null); return; }
       if (exclusive) {
-        await write('vip/' + p.id, { body: p.body });
-        await write('posts/' + p.id, Object.assign({}, rec, { body: LOCKED_TEXT, locked: true }));
+        await write('vip/' + p.id, Object.assign({ body: p.body }, p.audio ? { audio: p.audio } : {}));
+        { const pub = Object.assign({}, rec, { body: LOCKED_TEXT, locked: true }); delete pub.audio; await write('posts/' + p.id, pub); }
       } else {
         await write('posts/' + p.id, rec); await write('vip/' + p.id, null);
       }
@@ -92,8 +92,9 @@
       for (const p of posts.filter(x => x.categoryId === cat.id)) {
         const full = p.locked ? ((vip[p.id] || {}).body || '') : p.body;
         if (!full) continue;
-        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}) };
-        if (flag) { await write('vip/' + p.id, { body: full }); await write('posts/' + p.id, Object.assign({}, rec, { body: LOCKED_TEXT, locked: true })); }
+        const au = p.audio || (vip[p.id] || {}).audio || '';
+        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}), ...(au ? { audio: au } : {}) };
+        if (flag) { await write('vip/' + p.id, Object.assign({ body: full }, au ? { audio: au } : {})); { const pub = Object.assign({}, rec, { body: LOCKED_TEXT, locked: true }); delete pub.audio; await write('posts/' + p.id, pub); } }
         else { await write('posts/' + p.id, rec); await write('vip/' + p.id, null); }
       }
     },
@@ -151,8 +152,8 @@
       return false;
     },
     async vipBody(id) {
-      if (DEMO) { if (!planPerms(await this.myPlan(), demoLoad().settings).vip) throw new Error('denied'); return ((demoLoad().vip || {})[id] || {}).body || ''; }
-      await authReady; const s = await fdb.ref('vip/' + id).once('value'); return (s.val() || {}).body || '';
+      if (DEMO) { if (!planPerms(await this.myPlan(), demoLoad().settings).vip) throw new Error('denied'); const v = (demoLoad().vip || {})[id] || {}; this.vipAudio[id] = v.audio || ''; return v.body || ''; }
+      await authReady; const s = await fdb.ref('vip/' + id).once('value'); const v = s.val() || {}; this.vipAudio[id] = v.audio || ''; return v.body || '';
     },
     async redeem(code) {
       code = this.normCode(code);
@@ -162,6 +163,32 @@
       try { await fdb.ref('members/' + u.uid).set(code); } catch (e) { throw new Error('invalid'); }
       localStorage.setItem('khawater_code', code);
     },
+    // ---- إشعارات المتابعين ----
+    async savePushToken(t) { await write('pushTokens/' + t, Date.now()); },
+    async dropPushToken(t) { await write('pushTokens/' + t, null); },
+    async pushCount() { try { return Object.keys(await read('pushTokens')).length; } catch (e) { return null; } },
+    async pushSent() { try { return await read('pushSent'); } catch (e) { return {}; } },
+    async queuePush(id) { await write('pushQueue/' + id, Date.now()); },
+    // ---- خواطر القراء + اشتراك الإيميل ----
+    async submit(o) {
+      const id = DEMO ? uid() : fdb.ref('submissions').push().key;
+      await write('submissions/' + id, Object.assign({ name: o.name, text: o.text, createdAt: Date.now() }, o.email ? { email: o.email } : {}));
+    },
+    async submissions() { try { return toList(await read('submissions')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { return []; } },
+    async deleteSubmission(id) { await write('submissions/' + id, null); },
+    // موافقة = تتحول لمسودة (من غير الإيميل) وتتمسح من الواردة
+    async approveSubmission(s, categoryId) {
+      const id = this.newId(), now = Date.now(), first = s.text.split(/\n/)[0].trim();
+      const title = first.length > 50 ? first.slice(0, 50).replace(/\s+\S*$/, '') + '…' : first;
+      await write('drafts/' + id, { title: title || 'خاطرة من قارئ', body: s.text + '\n\nبقلم: ' + s.name, categoryId: categoryId || '', cover: '', createdAt: now, sort: -now });
+      await write('submissions/' + s.id, null);
+      return id;
+    },
+    async subscribe(email) {
+      email = String(email || '').trim().toLowerCase();
+      await write('subscribers/' + email.replace(/\./g, ','), { e: email, t: Date.now() });
+    },
+    async subscribers() { try { return toList(await read('subscribers')).sort((a, b) => b.t - a.t); } catch (e) { return []; } },
     async deleteCategory(id) { await write('categories/' + id, null); },
     saveSettings: writeSettings,
     resetDemo() { localStorage.removeItem(LS); },

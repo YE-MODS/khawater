@@ -227,3 +227,100 @@ function waLink(S) {
   if (p.length < 8) return '';
   return 'https://wa.me/' + p + '?text=' + encodeURIComponent((S && S.contactText) || '');
 }
+
+// ============ قراءة الخاطرة بصوت ============
+// 1) لو البوست ليه ملف صوتي: بيتشغل. 2) غير كده: صوت الجهاز (Web Speech) من غير أي سيرفر.
+let LSN = null;
+function stopListen() {
+  if (LSN) { const s = LSN; LSN = null; s.stop(); return; }
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+}
+addEventListener('pagehide', () => { try { stopListen(); } catch (e) {} });
+function speechChunks(t) {
+  const out = [];
+  String(t).split(/\n+/).forEach(par => {
+    let cur = '';
+    par.split(/(?<=[.!؟?،؛:])\s+/).forEach(sn => {
+      while (sn.length > 170) { let k = sn.lastIndexOf(' ', 170); if (k < 60) k = 170; if (cur) { out.push(cur); cur = ''; } out.push(sn.slice(0, k).trim()); sn = sn.slice(k).trim(); }
+      if ((cur + ' ' + sn).length > 170) { if (cur) out.push(cur); cur = sn; } else cur = (cur ? cur + ' ' : '') + sn;
+    });
+    if (cur.trim()) out.push(cur.trim());
+  });
+  return out.filter(x => x.trim());
+}
+function listenInit(btn, getText, getAudio) {
+  if (!btn) return;
+  const reset = () => { btn.textContent = '🔊 استمع'; btn.setAttribute('aria-pressed', 'false'); };
+  btn.setAttribute('aria-pressed', 'false');
+  btn.onclick = () => {
+    if (LSN) { stopListen(); return; }
+    const url = getAudio(), me = {};
+    const done = () => { if (LSN === me) LSN = null; reset(); };
+    if (url) {
+      const a = new Audio(url); me.stop = () => { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} done(); }; LSN = me;
+      btn.textContent = '⏹ إيقاف'; btn.setAttribute('aria-pressed', 'true');
+      a.onended = done; a.onerror = () => { done(); toast('تعذر تشغيل الملف الصوتي'); };
+      const pr = a.play(); if (pr && pr.catch) pr.catch(() => { done(); toast('تعذر تشغيل الصوت'); });
+      return;
+    }
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { toast('متصفحك مش بيدعم القراءة بالصوت'); return; }
+    const vs = speechSynthesis.getVoices() || [], ar = vs.filter(v => /^ar([-_]|$)/i.test(v.lang));
+    if (vs.length && !ar.length) { toast('جهازك مفيهوش صوت عربي. نزّل صوت عربي من إعدادات الجهاز (Speech Services by Google) وجرب تاني'); return; }
+    const voice = ar.find(v => /^ar[-_]EG/i.test(v.lang)) || ar.find(v => v.localService) || ar[0] || null;
+    const parts = speechChunks(getText()); let i = 0, started = false;
+    me.stop = () => { try { speechSynthesis.cancel(); } catch (e) {} done(); }; LSN = me;
+    btn.textContent = '⏹ إيقاف'; btn.setAttribute('aria-pressed', 'true');
+    const fail = (msg) => { if (LSN !== me) return; me.stop(); toast(msg); };
+    const next = () => {
+      if (LSN !== me) return;
+      if (i >= parts.length) { done(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i++]);
+      u.lang = voice ? voice.lang.replace('_', '-') : 'ar-SA'; if (voice) u.voice = voice; u.rate = 0.92;
+      u.onstart = () => { started = true; };
+      u.onend = next;
+      u.onerror = (e) => { if (e.error === 'interrupted' || e.error === 'canceled') return; fail(started ? 'توقفت القراءة' : 'جهازك مفيهوش صوت عربي للقراءة. نزّل صوت عربي من إعدادات الجهاز وجرب تاني'); };
+      speechSynthesis.speak(u);
+    };
+    try { speechSynthesis.cancel(); } catch (e) {}
+    setTimeout(next, 60);
+    setTimeout(() => { if (LSN === me && !started) fail('القراءة مابدأتش. غالبا جهازك مفيهوش صوت عربي، نزّل واحد من إعدادات الجهاز'); }, 5000);
+  };
+}
+
+// ============ ابعت خاطرتك + اشتراك الإيميل ============
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const cool = (k, ms) => { try { return Date.now() - (+localStorage.getItem(k) || 0) < ms; } catch (e) { return false; } };
+const markCool = (k) => { try { localStorage.setItem(k, String(Date.now())); } catch (e) {} };
+function sendDialog() {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = '<div class="login"><h2>ابعت خاطرتك</h2><p>اكتب خاطرتك وهتوصلنا. مش بتتنشر غير بعد ما نراجعها ونوافق عليها.</p><label>اسمك (هيظهر تحت الخاطرة)</label><input id="sn" maxlength="60"><label>الخاطرة (٢٠ حرف على الأقل)</label><textarea id="st" maxlength="3000"></textarea><label>إيميلك (اختياري، للتواصل معاك فقط ومش بيظهر)</label><input id="se" type="email" dir="ltr" maxlength="120"><input id="shh" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="err" id="sr"></div><div class="actions"><button class="btn pri" id="sg">إرسال</button><button class="btn" id="sx">إلغاء</button></div></div>';
+  document.body.appendChild(ov);
+  const $$ = (s) => ov.querySelector(s); $$('#sx').onclick = () => ov.remove();
+  $$('#sg').onclick = async () => {
+    const n = $$('#sn').value.trim(), t = $$('#st').value.trim(), e = $$('#se').value.trim().toLowerCase(), er = $$('#sr'); er.textContent = '';
+    if (!n) { er.textContent = 'اكتب اسمك.'; return; }
+    if (t.length < 20) { er.textContent = 'الخاطرة قصيرة جدا (٢٠ حرف على الأقل).'; return; }
+    if (e && (!EMAIL_RE.test(e) || e.length > 120)) { er.textContent = 'الإيميل غير صحيح.'; return; }
+    if (cool('khawater_sub_t', 600000)) { er.textContent = 'ابعت خاطرة واحدة كل ١٠ دقايق. جرب بعد شوية.'; return; }
+    $$('#sg').disabled = true;
+    if ($$("#shh").value) { ov.remove(); toast('وصلتنا خاطرتك، شكرا ليك'); return; }
+    try { await DB.submit({ name: n, text: t, email: e }); markCool('khawater_sub_t'); ov.remove(); toast('وصلتنا خاطرتك، شكرا ليك'); }
+    catch (x) { er.textContent = 'تعذر الإرسال دلوقتي. جرب بعد شوية.'; $$('#sg').disabled = false; }
+  };
+  setTimeout(() => $$('#sn').focus(), 50);
+}
+(function () {
+  const sl = document.getElementById('sendLink'); if (sl) sl.onclick = sendDialog;
+  const f = document.getElementById('emailForm'); if (!f) return;
+  const m = document.getElementById('emM'), say = (t, bad) => { m.textContent = t; m.style.color = bad ? 'var(--danger)' : 'var(--accent)'; };
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const e = document.getElementById('emE').value.trim().toLowerCase();
+    if (!EMAIL_RE.test(e) || e.length > 120) { say('اكتب إيميل صحيح.', 1); return; }
+    if (document.getElementById('emH').value) { say('تم الاشتراك، شكرا ليك.'); return; }
+    if (cool('khawater_em_t', 60000)) { say('استنى دقيقة وجرب تاني.', 1); return; }
+    const b = document.getElementById('emB'); b.disabled = true;
+    try { await DB.subscribe(e); markCool('khawater_em_t'); say('تم الاشتراك، شكرا ليك.'); document.getElementById('emE').value = ''; }
+    catch (x) { say('الإيميل ده مسجل قبل كده، أو تعذر الاشتراك دلوقتي.', 1); }
+    b.disabled = false;
+  });
+})();

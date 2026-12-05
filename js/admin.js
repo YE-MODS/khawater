@@ -1,14 +1,15 @@
-let CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
+let INBOX = [], SUBS = [], SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
 const app = $('#app');
 const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 async function load() {
   [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP, PLANS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll(), DB.plans()]);
+  [SENT, PCOUNT, INBOX, SUBS] = await Promise.all([DB.pushSent(), DB.pushCount(), DB.submissions(), DB.subscribers()]);
   const fp = PLANS.find(p => p.id === 'free');
   if (fp && fp.seeded) { try { await DB.savePlan(fp); fp.seeded = false; } catch (e) {} }
-  PUB = PUB.map(p => p.locked ? Object.assign({}, p, { body: (VIP[p.id] || {}).body || '' }) : p);
+  PUB = PUB.map(p => p.locked ? Object.assign({}, p, { body: (VIP[p.id] || {}).body || '', audio: (VIP[p.id] || {}).audio || '' }) : p);
 }
 function tabs() {
-  const t = [['posts', 'المنشورات'], ['edit', 'منشور جديد'], ['cats', 'الأقسام'], ['subs', 'المشتركين'], ['plans', 'الخطط'], ['settings', 'إعدادات الموقع']];
+  const t = [['posts', 'المنشورات'], ['edit', 'منشور جديد'], ['cats', 'الأقسام'], ['inbox', 'الواردة' + (INBOX.length ? ' (' + nAr(INBOX.length) + ')' : '')], ['subs', 'المشتركين'], ['plans', 'الخطط'], ['settings', 'إعدادات الموقع']];
   return `<div class="tabs">${t.map(([k, n]) => `<button class="chip ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
 }
 function statsHtml() {
@@ -21,12 +22,12 @@ function statsHtml() {
 function show() {
   app.innerHTML = statsHtml() + tabs() + `<div id="pane"></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; if (tab === 'edit') editing = null; show(); });
-  ({ posts: vPosts, edit: vEdit, cats: vCats, subs: vSubs, plans: vPlans, settings: vSettings })[tab]();
+  ({ posts: vPosts, edit: vEdit, cats: vCats, inbox: vInbox, subs: vSubs, plans: vPlans, settings: vSettings })[tab]();
 }
 function vPosts() {
   const all = [...PUB.map(p => ({ ...p, pub: 1 })), ...DRF.map(p => ({ ...p, pub: 0 }))].sort((a, b) => b.createdAt - a.createdAt);
-  $('#pane').innerHTML = `<div class="actions" style="margin:10px 0 0"><button class="btn sm" id="smap">تحميل sitemap.xml</button></div><div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span>${p.locked ? '<span class="badge">🔒 حصري</span>' : ''}</b><span class="m">${esc(cname(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' | <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
-  <div class="row2" style="flex:none"><button class="btn sm" data-e="${esc(p.id)}">تعديل</button>${p.pub && VIEWS[p.id] ? `<button class="btn sm" data-z="${esc(p.id)}" title="تصفير المشاهدات">تصفير</button>` : ''}<button class="btn sm dng" data-d="${esc(p.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد منشورات.</div>'}</div>`;
+  $('#pane').innerHTML = `<div class="actions" style="margin:10px 0 0"><button class="btn sm" id="smap">تحميل sitemap.xml</button><span class="ui" style="font-size:13px;color:var(--muted);align-self:center">متابعين التنبيهات: <bdi>${PCOUNT == null ? '؟' : nAr(PCOUNT)}</bdi></span></div><div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span>${p.locked ? '<span class="badge">🔒 حصري</span>' : ''}</b><span class="m">${esc(cname(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' | <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
+  <div class="row2" style="flex:none"><button class="btn sm" data-e="${esc(p.id)}">تعديل</button>${p.pub ? `<button class="btn sm" data-n="${esc(p.id)}" title="ابعت إشعار للمتابعين">${SENT[p.id] ? '🔔 اتبلّغ' : '🔔 بلّغ'}</button>` : ''}${p.pub && VIEWS[p.id] ? `<button class="btn sm" data-z="${esc(p.id)}" title="تصفير المشاهدات">تصفير</button>` : ''}<button class="btn sm dng" data-d="${esc(p.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد منشورات.</div>'}</div>`;
   $('#smap').onclick = () => {
     const base = location.origin + location.pathname.replace(/[^/]*$/, ''), d = ms => new Date(ms).toISOString().slice(0, 10);
     const u = (loc, ms) => `  <url><loc>${esc(loc)}</loc>${ms ? `<lastmod>${d(ms)}</lastmod>` : ''}</url>`;
@@ -36,6 +37,12 @@ function vPosts() {
   };
   $('#pane').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = all.find(p => p.id === b.dataset.e); tab = 'edit'; show(); });
   $('#pane').querySelectorAll('[data-z]').forEach(b => b.onclick = async () => { if (!confirm('تصفير عداد المشاهدات لهذا المنشور؟')) return; try { await DB.resetViews(b.dataset.z); delete VIEWS[b.dataset.z]; show(); toast('تم التصفير'); } catch (e) { toast('تعذر التصفير'); } });
+  $('#pane').querySelectorAll('[data-n]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.n, p = PUB.find(x => x.id === id); if (!p) return;
+    if (!PCOUNT) { alert('مفيش متابعين مسجلين لسه (أو التنبيهات لسه مش متفعلة في الموقع).'); return; }
+    if (!confirm((SENT[id] ? 'المنشور ده اتبلّغ عنه قبل كده. ' : '') + 'هيتبعت إشعار "' + p.title + '" لـ ' + nAr(PCOUNT) + ' متابع خلال حوالي ١٠ إلى ٢٠ دقيقة. تمام؟')) return;
+    try { await DB.queuePush(id); toast('اتحط في الدور. الإشعار هيتبعت خلال دقايق'); } catch (e) { toast('تعذر: ' + e.message); }
+  });
   $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (!confirm('حذف المنشور نهائياً؟')) return; await DB.deletePost(b.dataset.d); await load(); show(); toast('تم الحذف'); });
 }
 function vEdit() {
@@ -44,20 +51,41 @@ function vEdit() {
   <div class="row2"><div><label>القسم</label><select id="c">${CATS.map(c => `<option value="${esc(c.id)}" ${c.id === p.categoryId ? 'selected' : ''}>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('')}</select></div>
   <div><label>رابط صورة الغلاف (اختياري)</label><input id="v" dir="ltr" placeholder="https://..." value="${esc(p.cover && p.cover.indexOf('demo:') ? p.cover : '')}"></div></div>
   <label>صورة مشاركة مخصصة (اختياري، لو موجودة بتتستخدم بدل الصورة اللي بتتولد تلقائي)</label><input id="si" dir="ltr" placeholder="https://..." value="${esc(p.shareImg || '')}">
+  <label>ملف صوتي للقراءة (اختياري، رابط mp3 أو m4a. لو فاضي الموقع بيقرا النص بصوت الجهاز)</label><input id="au" dir="ltr" placeholder="https://..." value="${esc(p.audio || '')}">
   <label>النص (سطر فاضي بين كل فقرتين)</label><textarea id="b" maxlength="20000">${esc(p.body)}</textarea>
   <div class="err" id="er"></div>
   <div class="actions"><button class="btn pri" id="pub">نشر</button><button class="btn" id="dr">حفظ كمسودة</button>${editing ? '<button class="btn" id="up">إلغاء النشر</button>' : ''}</div></div>`;
   const save = async (publish) => {
-    const t = $('#t').value.trim(), b = $('#b').value.trim(), v = $('#v').value.trim(), si = $('#si').value.trim(), er = $('#er');
+    const t = $('#t').value.trim(), b = $('#b').value.trim(), v = $('#v').value.trim(), si = $('#si').value.trim(), au = $('#au').value.trim(), er = $('#er');
     if (!t || !b) { er.textContent = 'العنوان والنص مطلوبين.'; return; }
     if (!$('#c').value) { er.textContent = 'اعمل قسم الأول من تبويب الأقسام.'; return; }
     if (v && !/^https?:\/\//i.test(v)) { er.textContent = 'رابط الصورة لازم يبدأ بـ https://'; return; }
     if (si && !/^https:\/\//i.test(si)) { er.textContent = 'رابط صورة المشاركة لازم يبدأ بـ https://'; return; }
-    try { await DB.savePost({ ...p, shareImg: si, title: t, body: b, cover: v || (p.cover && p.cover.indexOf('demo:') === 0 ? p.cover : ''), categoryId: $('#c').value }, publish, !!(CATS.find(c => c.id === $('#c').value) || {}).exclusive); }
+    if (au && !/^https:\/\//i.test(au)) { er.textContent = 'رابط الملف الصوتي لازم يبدأ بـ https://'; return; }
+    try { await DB.savePost({ ...p, shareImg: si, audio: au, title: t, body: b, cover: v || (p.cover && p.cover.indexOf('demo:') === 0 ? p.cover : ''), categoryId: $('#c').value }, publish, !!(CATS.find(c => c.id === $('#c').value) || {}).exclusive); }
     catch (e) { er.textContent = 'فشل الحفظ: ' + e.message; return; }
-    await load(); tab = 'posts'; editing = null; show(); toast(publish ? 'تم النشر' : 'تم حفظ المسودة');
+    await load(); tab = 'posts'; editing = null; show(); toast(publish ? 'تم النشر. تقدر تبلّغ المتابعين من زرار 🔔 في القائمة' : 'تم حفظ المسودة');
   };
   $('#pub').onclick = () => save(true); $('#dr').onclick = () => save(false); if ($('#up')) $('#up').onclick = () => save(false);
+}
+function vInbox() {
+  const catSel = `<select data-cs style="width:auto;display:inline-block;padding:4px 8px;font-size:13px">${CATS.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>`;
+  $('#pane').innerHTML = `<h3 style="font-family:var(--f-head);margin:6px 0 10px">خواطر وصلت من القراء</h3>` +
+    (INBOX.length ? INBOX.map(s => `<div class="inbox-item"><div class="m"><b>${esc(s.name)}</b> | <bdi>${fmtDate(s.createdAt)}</bdi>${s.email ? ' | <bdi dir="ltr">' + esc(s.email) + '</bdi>' : ''}</div><div class="tx">${esc(s.text)}</div><div class="actions" style="margin-top:8px"><button class="btn sm pri" data-ok="${esc(s.id)}">موافقة (تتحول لمسودة)</button>${catSel}<button class="btn sm dng" data-no="${esc(s.id)}">رفض وحذف</button></div></div>`).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
+    `<h3 style="font-family:var(--f-head);margin:26px 0 10px">المشتركين بالإيميل (${nAr(SUBS.length)})</h3>
+    <div class="actions" style="margin-top:0"><button class="btn sm pri" id="csv" ${SUBS.length ? '' : 'disabled'}>تصدير الإيميلات CSV</button></div>
+    <p class="ui" style="font-size:12px;color:var(--muted)">لما تبعت لهم، حط الإيميلات في خانة BCC عشان محدش يشوف إيميل التاني.</p>`;
+  $('#pane').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+    const s = INBOX.find(x => x.id === b.dataset.ok); if (!s) return;
+    const cat = b.parentElement.querySelector('[data-cs]'); b.disabled = true;
+    try { await DB.approveSubmission(s, cat ? cat.value : ''); await load(); show(); toast('اتحولت لمسودة. افتحها من المنشورات وراجعها وانشرها'); } catch (e) { b.disabled = false; toast('تعذر: ' + e.message); }
+  });
+  $('#pane').querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (!confirm('رفض وحذف الخاطرة دي نهائيا؟')) return; try { await DB.deleteSubmission(b.dataset.no); await load(); show(); toast('اتحذفت'); } catch (e) { toast('تعذر: ' + e.message); } });
+  if ($('#csv')) $('#csv').onclick = () => {
+    const q = (t) => { t = String(t); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    const rows = ['email,date'].concat(SUBS.map(x => q(x.e) + ',' + new Date(x.t).toISOString().slice(0, 10)));
+    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })); x.download = 'khawater-subscribers.csv'; x.click(); toast('نزل الملف (' + nAr(SUBS.length) + ' إيميل)');
+  };
 }
 function vCats() {
   $('#pane').innerHTML = `<div class="panel"><div class="list" style="margin-top:16px">${CATS.map(c => `<div class="item"><div class="l"><b>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}${c.exclusive ? '<span class="badge">حصري للمشتركين</span>' : ''}</b><span class="m">الترتيب ${c.order} | ${PUB.filter(p => p.categoryId === c.id).length} منشور</span></div>

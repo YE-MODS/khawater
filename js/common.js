@@ -176,12 +176,15 @@ async function renderCard(post, catName, siteName, themeKey, o) {
 }
 async function openShareImage(post, catName, siteName, opts) {
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px';
-  ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="max-width:min(100%,460px);height:auto;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px';
+  ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="width:auto;height:auto;max-width:min(100%,460px);max-height:calc(100vh - 200px);object-fit:contain;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
   document.body.appendChild(ov);
   let cv = null, key = 'light';
+  opts = opts || {};
+  // sub = الزائر عنده صلاحية يشيل اسم الموقع (من خطته). nb = الاسم متشال حاليًا
+  const sub = !!(opts.noWatermark || opts.noSignature); let nb = sub;
   const draw = async (k) => {
-    key = k; cv = await renderCard(post, catName, siteName, k, opts); $('#shI', ov).src = cv.toDataURL('image/png');
+    key = k; cv = await renderCard(post, catName, siteName, k, nb ? opts : Object.assign({}, opts, { noWatermark: false, noSignature: false })); $('#shI', ov).src = cv.toDataURL('image/png');
     ov.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
   };
   $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('') + `<button class="btn" id="shN">${sub ? '✓ بدون اسم الموقع' : '🔒 بدون اسم الموقع'}</button>`;

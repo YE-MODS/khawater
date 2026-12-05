@@ -10,10 +10,11 @@ function card(p) {
   const ex = p.body.replace(/\s+/g, ' ').slice(0, 160);
   return `<a class="card" href="#/p/${esc(p.id)}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
 }
+const catCount = (id) => POSTS.filter(p => p.categoryId === id).length;
 function chips(active) {
   const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${href}">${txt}</a>`;
   $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#/">الكل</a>` + ch('latest', '#/latest', 'أحدث') +
-    CATS.map(c => ch(c.id, '#/c/' + esc(c.id), (c.exclusive ? '🔒 ' : '') + esc(c.name))).join('') +
+    CATS.map(c => ch(c.id, '#/c/' + esc(c.id), (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
     ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
 }
 function route() {
@@ -58,7 +59,7 @@ function route() {
   }
   const cid = t === 'c' ? id : null; chips(cid); document.title = SET.siteName;
   const list = cid ? POSTS.filter(p => p.categoryId === cid) : POSTS;
-  const head = cid ? `<h1>${esc(catName(cid))}</h1><p>${list.length} منشور</p>` : `<h1>${esc(SET.tagline || SET.siteName)}</h1>`;
+  const head = cid ? `<h1>${esc(catName(cid))}</h1><p>${nAr(catCount(cid))} منشور</p>` : `<h1>${esc(SET.tagline || SET.siteName)}</h1>`;
   app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` +
     sponsorHtml(SET) + (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="empty">لا توجد منشورات في هذا القسم بعد.</div>');
 }
@@ -67,7 +68,7 @@ function route() {
   try {
     [SET, CATS, POSTS, VIEWS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.views()]);
   } catch (e) { $('#app').innerHTML = '<div class="empty">تعذر تحميل البيانات. تأكد من إعدادات فايربيز.</div>'; return; }
-  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v && f) f.onclick = codeDialog; }).catch(() => {});
+  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; renderFooter(SET); { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v && f) f.onclick = codeDialog; }).catch(() => {});
   $('#app').addEventListener('click', (e) => {
     const b = e.target.closest('.fav'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const on = toggleFav(b.dataset.f); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';

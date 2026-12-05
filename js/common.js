@@ -49,6 +49,53 @@ function renderFooter(S) {
   if (c) { c.textContent = v('footerLine').replace(/@/g, '\u200E@'); c.hidden = !c.textContent; }
   if (r) { r.textContent = v('copyright').replace(/\{year\}/g, new Date().getFullYear()).replace(/@/g, '\u200E@'); r.hidden = !r.textContent; }
 }
+// ---------- إشعار تحديث التطبيق (من الأدمن) ----------
+const safeUrl = (u) => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+function noticeData(S) {
+  if (S.updOn !== '1') return null;
+  const n = { title: String(S.updTitle || '').trim(), body: String(S.updBody || '').trim(), version: String(S.updVersion || '').trim(), url: safeUrl(S.updUrl), date: String(S.updDate || '').trim(), style: ['bar', 'popup', 'both'].includes(S.updStyle) ? S.updStyle : 'bar' };
+  if (!n.title && !n.body) return null;
+  let h = 0; const t = [n.version, n.title, n.body, n.date, n.url].join('|'); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  n.id = String(h); return n;
+}
+const noticeSeen = (k, id) => { try { return localStorage.getItem('khawater_upd_' + k) === id; } catch (e) { return false; } };
+const noticeMark = (k, id) => { try { localStorage.setItem('khawater_upd_' + k, id); } catch (e) {} };
+function noticeDate(d) { const t = Date.parse(d + 'T00:00:00'); return isNaN(t) ? d : fmtDate(t); }
+function renderNotice(S) {
+  const host = document.getElementById('upd'); if (host) host.innerHTML = '';
+  document.querySelectorAll('.upd-ov').forEach(x => x.remove());
+  const n = noticeData(S); if (!n) return;
+  const head = (n.version ? 'تحديث جديد للتطبيق ' + n.version : 'تحديث جديد للتطبيق');
+  if ((n.style === 'bar' || n.style === 'both') && host && !noticeSeen('bar', n.id)) {
+    const bar = document.createElement('div'); bar.className = 'upd-bar'; bar.setAttribute('role', 'status');
+    const msg = [head + (n.title ? ': ' + n.title : ''), n.body].filter(Boolean).join(' | ');
+    const tr = document.createElement('div'); tr.className = 'upd-tr';
+    const tk = document.createElement('div'); tk.className = 'upd-tk';
+    for (let i = 0; i < 2; i++) { const sp = document.createElement('span'); sp.textContent = '✦  ' + msg + '  '; tk.appendChild(sp); }
+    tr.appendChild(tk); bar.appendChild(tr);
+    if (n.url) { const a = document.createElement('a'); a.href = n.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'upd-go'; a.textContent = 'تحميل'; bar.appendChild(a); }
+    const x = document.createElement('button'); x.className = 'upd-x'; x.setAttribute('aria-label', 'إغلاق'); x.textContent = '×'; x.onclick = () => { noticeMark('bar', n.id); bar.remove(); }; bar.appendChild(x);
+    host.appendChild(bar);
+  }
+  if ((n.style === 'popup' || n.style === 'both') && !noticeSeen('popup', n.id)) {
+    const ov = document.createElement('div'); ov.className = 'upd-ov';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:41;display:grid;place-items:center;padding:16px';
+    const bx = document.createElement('div'); bx.className = 'login'; bx.style.cssText = 'margin:0;width:100%;text-align:center'; bx.setAttribute('role', 'dialog'); bx.setAttribute('aria-modal', 'true');
+    const mk = (tag, txt, css) => { const e = document.createElement(tag); e.textContent = txt; if (css) e.style.cssText = css; return e; };
+    bx.appendChild(mk('div', '✦ ✦ ✦', 'color:var(--gold);letter-spacing:6px;font-size:16px'));
+    bx.appendChild(mk('h2', n.title || head));
+    const meta = [n.version ? 'الإصدار ' + n.version : '', n.date ? noticeDate(n.date) : ''].filter(Boolean).join(' | ');
+    if (meta) bx.appendChild(mk('p', meta, 'font-family:var(--f-ui);font-size:13px;color:var(--muted);margin:0 0 8px'));
+    if (n.body) bx.appendChild(mk('p', n.body, 'white-space:pre-line;margin:8px 0 14px'));
+    const act = document.createElement('div'); act.className = 'actions'; act.style.justifyContent = 'center';
+    if (n.url) { const a = mk('a', 'تحميل التحديث'); a.className = 'btn pri'; a.href = n.url; a.target = '_blank'; a.rel = 'noopener'; a.onclick = () => { noticeMark('popup', n.id); ov.remove(); }; act.appendChild(a); }
+    const c = mk('button', 'تمام'); c.className = 'btn'; c.onclick = () => { noticeMark('popup', n.id); ov.remove(); }; act.appendChild(c);
+    bx.appendChild(act); ov.appendChild(bx); document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov) { noticeMark('popup', n.id); ov.remove(); } });
+    document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { noticeMark('popup', n.id); ov.remove(); document.removeEventListener('keydown', k); } });
+    c.focus();
+  }
+}
 function siteUrl() { return location.host + location.pathname.replace(/(index|admin)\.html$/, '').replace(/\/$/, ''); }
 async function renderCard(post, catName, siteName, themeKey, noBrand) {
   const T = CARD_THEMES[themeKey] || CARD_THEMES.light;
@@ -105,13 +152,13 @@ async function openShareImage(post, catName, siteName, sub) {
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px';
   ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="max-width:min(100%,460px);height:auto;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
   document.body.appendChild(ov);
-  let cv = null, key = 'light', nb = false;
+  let cv = null, key = 'light', nb = !!sub;
   const draw = async (k) => {
-    nb = !!(sub && (window.SITE_SET || {}).subBrand === 'hide');
     key = k; cv = await renderCard(post, catName, siteName, k, nb); $('#shI', ov).src = cv.toDataURL('image/png');
     ov.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
   };
-  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('');
+  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('') + `<button class="btn" id="shN">${sub ? '✓ بدون اسم الموقع' : '🔒 بدون اسم الموقع'}</button>`;
+  $('#shN', ov).onclick = () => { if (sub) { nb = !nb; $('#shN', ov).textContent = (nb ? '✓ ' : '') + 'بدون اسم الموقع'; draw(key); } else { ov.remove(); codeDialog(); } };
   ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => draw(b.dataset.t));
   const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
   $('#shX', ov).onclick = () => ov.remove();

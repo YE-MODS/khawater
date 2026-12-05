@@ -1,13 +1,20 @@
 let CATS = [], POSTS = [], SET = {}, VIEWS = {}, SUB = false;
+// المفضلة: محفوظة على الجهاز بس
+const favs = () => { try { return JSON.parse(localStorage.getItem('khawater_favs')) || []; } catch (e) { return []; } };
+const isFav = (id) => favs().includes(id);
+function toggleFav(id) { let f = favs(); f = f.includes(id) ? f.filter(x => x !== id) : [id, ...f]; localStorage.setItem('khawater_favs', JSON.stringify(f.slice(0, 500))); return f.includes(id); }
+const ENDED = () => !!localStorage.getItem('khawater_code');
 const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
 const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 function card(p) {
   const ex = p.body.replace(/\s+/g, ' ').slice(0, 160);
-  return `<a class="card" href="#/p/${esc(p.id)}">${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
+  return `<a class="card" href="#/p/${esc(p.id)}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
 }
 function chips(active) {
-  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#/">الكل</a>` +
-    CATS.map(c => `<a class="chip ${active === c.id ? 'on' : ''}" href="#/c/${esc(c.id)}">${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</a>`).join('');
+  const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${href}">${txt}</a>`;
+  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#/">الكل</a>` + ch('latest', '#/latest', 'أحدث') +
+    CATS.map(c => ch(c.id, '#/c/' + esc(c.id), (c.exclusive ? '🔒 ' : '') + esc(c.name))).join('') +
+    ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
 }
 function route() {
   const h = location.hash.replace(/^#\/?/, ''), [t, id] = h.split('/');
@@ -17,13 +24,14 @@ function route() {
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="#/">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
     app.innerHTML = `<article class="post"><a class="back" href="#/c/${esc(p.categoryId)}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
-    <div class="actions"><button class="btn pri" id="cp">نسخ النص</button><button class="btn" id="im">حفظ كصورة</button><button class="btn" id="sh">مشاركة الرابط</button></div>${sponsorHtml(SET)}</article>`;
+    <div class="actions"><button class="btn pri" id="cp">نسخ النص</button><button class="btn" id="im">حفظ كصورة</button><button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${sponsorHtml(SET)}</article>`;
     let full = p;
+    $('#fv').onclick = () => { $('#fv').textContent = toggleFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'; };
     $('#im').onclick = () => openShareImage(full, catName(p.categoryId), SET.siteName, SUB);
     if (p.locked) {
       $('.actions', app).hidden = true;
       DB.vipBody(p.id).then(b => { full = Object.assign({}, p, { body: b, locked: false }); $('#bd').innerHTML = paragraphs(b); $('.actions', app).hidden = false; SUB = true; })
-        .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>محتوى حصري للمشتركين</b><p>اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.</p><button class="btn pri" id="lkb">عندي كود</button></div>'; $('#lkb').onclick = codeDialog; });
+        .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>' + (ENDED() ? 'انتهى اشتراكك' : 'محتوى حصري للمشتركين') + '</b><p>' + (ENDED() ? 'جدّد اشتراكك أو اكتب كود جديد عشان تكمل قراءة الأقسام الحصرية.' : 'اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.') + '</p><button class="btn pri" id="lkb">' + (ENDED() ? 'كود جديد' : 'عندي كود') + '</button>' + (ENDED() && waLink(SET) ? ' <a class="btn" href="' + esc(waLink(SET)) + '" target="_blank" rel="noopener">جدّد على واتساب</a>' : '') + '</div>'; $('#lkb').onclick = codeDialog; });
     }
     // مشاهدة واحدة لكل زائر لكل بوست في اليوم
     const k = 'kv_' + p.id, day = new Date().toDateString();
@@ -34,6 +42,18 @@ function route() {
     const txt = () => full.title + '\n\n' + full.body;
     $('#cp').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(txt()) : Promise.reject()).then(() => toast('تم النسخ'), () => toast('تعذر النسخ')); };
     $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: location.href }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(location.href), toast('تم نسخ الرابط'));
+    return;
+  }
+  if (t === 'latest' || t === 'fav' || t === 'about') {
+    chips(t); document.title = ({ latest: 'أحدث البوستات', fav: 'المفضلة', about: 'من نحن' })[t] + ' | ' + SET.siteName;
+    if (t === 'about') {
+      const w = waLink(SET);
+      app.innerHTML = `<section class="hero"><h1>من نحن</h1><div class="orn">✦ ✦ ✦</div></section><article class="post" style="padding-top:6px"><div class="body">${paragraphs(SET.about || 'خواطر مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.')}</div>${w ? `<div class="actions"><a class="btn pri" href="${esc(w)}" target="_blank" rel="noopener">تواصل معنا على واتساب</a></div>` : ''}${sponsorHtml(SET)}</article>`;
+      return;
+    }
+    const f = favs(), list = t === 'latest' ? POSTS.slice(0, 20) : POSTS.filter(p => f.includes(p.id));
+    const head = t === 'latest' ? `<h1>أحدث البوستات</h1><p>آخر ${list.length} منشور</p>` : `<h1>المفضلة</h1><p>${list.length} محفوظ على جهازك</p>`;
+    app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : 'لا توجد منشورات بعد.'}</div>`);
     return;
   }
   const cid = t === 'c' ? id : null; chips(cid); document.title = SET.siteName;
@@ -47,6 +67,11 @@ function route() {
   try {
     [SET, CATS, POSTS, VIEWS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.views()]);
   } catch (e) { $('#app').innerHTML = '<div class="empty">تعذر تحميل البيانات. تأكد من إعدادات فايربيز.</div>'; return; }
-  $('#siteName').textContent = SET.siteName; $('#about').textContent = SET.about; window.SITE_SET = SET; { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : 'تفعيل الاشتراك'; if (!v && f) f.onclick = codeDialog; }).catch(() => {});
+  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v && f) f.onclick = codeDialog; }).catch(() => {});
+  $('#app').addEventListener('click', (e) => {
+    const b = e.target.closest('.fav'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const on = toggleFav(b.dataset.f); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';
+    if (location.hash.indexOf('#/fav') === 0) route();
+  });
   addEventListener('hashchange', route); route();
 })();

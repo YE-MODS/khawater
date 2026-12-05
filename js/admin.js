@@ -96,6 +96,12 @@ function vSettings() {
   $('#pane').innerHTML = `<div class="panel"><label>اسم الموقع</label><input id="s1" maxlength="60" value="${esc(SET.siteName)}">
   <label>الوصف تحت الاسم</label><input id="s2" maxlength="120" value="${esc(SET.tagline)}">
   <label>نص من نحن (يظهر في صفحة من نحن، وجزء منه في أسفل الصفحة)</label><textarea id="s3" style="min-height:140px;font-size:16px" maxlength="590">${esc(SET.about)}</textarea>
+  <label>توقيع صورة المشاركة، السطر الأول (الافتراضي اسم الموقع، سيبه فاضي لو عايز تخفيه)</label><input id="g1" maxlength="80" value="${esc(SET.sigLine1 !== undefined ? SET.sigLine1 : SET.siteName)}">
+  <label>توقيع صورة المشاركة، السطر التاني (الافتراضي رابط الموقع، سيبه فاضي لو عايز تخفيه)</label><input id="g2" maxlength="80" value="${esc(SET.sigLine2 !== undefined ? SET.sigLine2 : siteUrl())}">
+  <label>علامة مائية على صورة المشاركة، النص (الافتراضي اسم الموقع، سيبه فاضي لو عايز تلغيها)</label><input id="m1" maxlength="60" value="${esc(SET.wmText !== undefined ? SET.wmText : SET.siteName)}">
+  <label>درجة وضوح العلامة المائية</label><div class="chk"><select id="m2"><option value="light" ${(SET.wmLevel || 'light') === 'light' ? 'selected' : ''}>خفيفة</option><option value="medium" ${SET.wmLevel === 'medium' ? 'selected' : ''}>متوسطة</option></select></div>
+  <label>سطر أسفل الموقع (اسمك كمطور مثلا، الافتراضي اسم الموقع، سيبه فاضي لو عايز تخفيه)</label><input id="f1" maxlength="120" value="${esc(SET.footerLine !== undefined ? SET.footerLine : footDefaults(SET).footerLine)}">
+  <label>سطر حقوق النشر (اكتب {year} مكان السنة وهتتحط لوحدها، سيبه فاضي لو عايز تخفيه)</label><input id="f2" maxlength="160" value="${esc(SET.copyright !== undefined ? SET.copyright : footDefaults(SET).copyright)}">
   <label>رقم واتساب للتواصل (بالكود الدولي، بدون +)</label><input id="w1" dir="ltr" maxlength="20" placeholder="201033838648" value="${esc(SET.contactPhone)}">
   <label>الرسالة الجاهزة اللي تتبعت لك</label><input id="w2" maxlength="200" value="${esc(SET.contactText)}">
   <label>الراعي</label><div class="chk"><select id="p0"><option value="">متوقف</option><option value="1" ${SET.sponsorOn === '1' ? 'selected' : ''}>ظاهر في الموقع</option></select></div>
@@ -103,7 +109,7 @@ function vSettings() {
   <label>سطر تعريفي</label><input id="p2" maxlength="160" value="${esc(SET.sponsorText)}">
   <div class="row2"><div><label>رابط الراعي (اختياري)</label><input id="p3" dir="ltr" placeholder="https://..." value="${esc(SET.sponsorUrl)}"></div><div><label>رابط شعار (اختياري)</label><input id="p4" dir="ltr" placeholder="https://..." value="${esc(SET.sponsorImage)}"></div></div>
   <div class="actions"><button class="btn pri" id="ss">حفظ</button>${DB.DEMO ? '<button class="btn" id="rs">إعادة البيانات التجريبية</button>' : ''}</div></div>`;
-  $('#ss').onclick = async () => { await DB.saveSettings({ siteName: $('#s1').value.trim() || 'خواطر', tagline: $('#s2').value.trim(), about: $('#s3').value.trim(), contactPhone: $('#w1').value.replace(/\D/g, ''), contactText: $('#w2').value.trim(), sponsorOn: $('#p0').value, sponsorName: $('#p1').value.trim(), sponsorText: $('#p2').value.trim(), sponsorUrl: $('#p3').value.trim(), sponsorImage: $('#p4').value.trim() }); await load(); toast('تم الحفظ'); };
+  $('#ss').onclick = async () => { { const o = { siteName: $('#s1').value.trim() || 'خواطر', tagline: $('#s2').value.trim(), about: $('#s3').value.trim(), contactPhone: $('#w1').value.replace(/\D/g, ''), contactText: $('#w2').value.trim(), sponsorOn: $('#p0').value, sponsorName: $('#p1').value.trim(), sponsorText: $('#p2').value.trim(), sponsorUrl: $('#p3').value.trim(), sponsorImage: $('#p4').value.trim() }; const g1 = $('#g1').value.trim(), g2 = $('#g2').value.trim(); if (g1 !== o.siteName) o.sigLine1 = g1; if (g2 !== siteUrl()) o.sigLine2 = g2; const m1 = $('#m1').value.trim(), m2 = $('#m2').value; if (m1 !== o.siteName) o.wmText = m1; if (m2 !== 'light') o.wmLevel = m2; const fd = footDefaults(o), f1 = $('#f1').value.trim(), f2 = $('#f2').value.trim(); if (f1 !== fd.footerLine) o.footerLine = f1; if (f2 !== fd.copyright) o.copyright = f2; await DB.saveSettings(o); } await load(); toast('تم الحفظ'); };
   if ($('#rs')) $('#rs').onclick = () => { DB.resetDemo(); location.reload(); };
 }
 function loginView() {

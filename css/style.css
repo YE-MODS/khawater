@@ -91,6 +91,15 @@ textarea{min-height:240px;font-family:var(--f-body);font-size:18px;line-height:2
 .fav{position:absolute;top:10px;left:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--gold);font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
 .fav.on{background:var(--gold);color:var(--accent-ink);border-color:var(--gold)}
 .badge.end{background:var(--danger);color:#fff}
+.upsell{font-family:var(--f-ui);font-size:13px;color:var(--muted);margin:14px 0 0;line-height:1.9}.upsell a{color:var(--accent);font-weight:500;margin-inline-end:10px}
+.sw{display:flex;align-items:center;gap:10px;padding:5px 0;margin:0;font-family:var(--f-ui);font-size:14px;cursor:pointer;flex:1 1 100%}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw i{flex:none;width:40px;height:23px;border-radius:99px;background:var(--line);position:relative;transition:.15s}
+.sw i:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--accent)}.sw input:checked+i:after{inset-inline-start:20px}
+.sw input:focus-visible+i{outline:2px solid var(--gold);outline-offset:2px}
+.sw span{min-width:0}.sw small{display:block;color:var(--muted);font-size:12px}
+.plansel{max-width:100%;padding:6px 10px;font-size:14px;margin-top:6px}
 
 .upd-bar{display:flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);font-family:var(--f-ui);font-size:14px;padding:6px 12px}
 .upd-tr{flex:1;overflow:hidden;white-space:nowrap;min-width:0}

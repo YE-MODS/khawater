@@ -11,16 +11,31 @@ function tabs() {
   const t = [['posts', 'المنشورات'], ['edit', 'منشور جديد'], ['cats', 'الأقسام'], ['subs', 'المشتركين'], ['plans', 'الخطط'], ['settings', 'إعدادات الموقع']];
   return `<div class="tabs">${t.map(([k, n]) => `<button class="chip ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
 }
+function statsHtml() {
+  const vs = Object.values(VIEWS).filter(n => typeof n === 'number'), tv = vs.reduce((a, b) => a + b, 0);
+  const used = new Set(Object.values(MEMB)), st = CODES.map(codeState);
+  const act = st.filter(s => s.txt === 'مفعّل').length, exp = st.filter(s => s.txt === 'منتهي').length, u = CODES.filter(c => used.has(c.id)).length;
+  const b = (n, l) => `<div class="stt"><b>${nAr(n)}</b><span>${l}</span></div>`;
+  return `<div class="stats">${b(PUB.length, 'منشور')}${b(DRF.length, 'مسودة')}${b(tv, 'مشاهدة')}${b(MEMB ? Object.keys(MEMB).length : 0, 'عضو')}${b(act, 'كود مفعّل')}${b(u, 'كود مستخدم')}${b(exp, 'كود منتهي')}</div>`;
+}
 function show() {
-  app.innerHTML = tabs() + `<div id="pane"></div>`;
+  app.innerHTML = statsHtml() + tabs() + `<div id="pane"></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; if (tab === 'edit') editing = null; show(); });
   ({ posts: vPosts, edit: vEdit, cats: vCats, subs: vSubs, plans: vPlans, settings: vSettings })[tab]();
 }
 function vPosts() {
   const all = [...PUB.map(p => ({ ...p, pub: 1 })), ...DRF.map(p => ({ ...p, pub: 0 }))].sort((a, b) => b.createdAt - a.createdAt);
-  $('#pane').innerHTML = `<div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span>${p.locked ? '<span class="badge">🔒 حصري</span>' : ''}</b><span class="m">${esc(cname(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' | <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
-  <div class="row2" style="flex:none"><button class="btn sm" data-e="${esc(p.id)}">تعديل</button><button class="btn sm dng" data-d="${esc(p.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد منشورات.</div>'}</div>`;
+  $('#pane').innerHTML = `<div class="actions" style="margin:10px 0 0"><button class="btn sm" id="smap">تحميل sitemap.xml</button></div><div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span>${p.locked ? '<span class="badge">🔒 حصري</span>' : ''}</b><span class="m">${esc(cname(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' | <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
+  <div class="row2" style="flex:none"><button class="btn sm" data-e="${esc(p.id)}">تعديل</button>${p.pub && VIEWS[p.id] ? `<button class="btn sm" data-z="${esc(p.id)}" title="تصفير المشاهدات">تصفير</button>` : ''}<button class="btn sm dng" data-d="${esc(p.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد منشورات.</div>'}</div>`;
+  $('#smap').onclick = () => {
+    const base = location.origin + location.pathname.replace(/[^/]*$/, ''), d = ms => new Date(ms).toISOString().slice(0, 10);
+    const u = (loc, ms) => `  <url><loc>${esc(loc)}</loc>${ms ? `<lastmod>${d(ms)}</lastmod>` : ''}</url>`;
+    const posts = PUB.slice().sort((a, b) => b.createdAt - a.createdAt);
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + [u(base, posts.length ? posts[0].createdAt : Date.now())].concat(posts.map(p => u(base + '#/p/' + p.id, p.createdAt))).join('\n') + '\n</urlset>\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' })); a.download = 'sitemap.xml'; a.click(); toast('نزل sitemap.xml (' + nAr(posts.length + 1) + ' رابط)');
+  };
   $('#pane').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { editing = all.find(p => p.id === b.dataset.e); tab = 'edit'; show(); });
+  $('#pane').querySelectorAll('[data-z]').forEach(b => b.onclick = async () => { if (!confirm('تصفير عداد المشاهدات لهذا المنشور؟')) return; try { await DB.resetViews(b.dataset.z); delete VIEWS[b.dataset.z]; show(); toast('تم التصفير'); } catch (e) { toast('تعذر التصفير'); } });
   $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (!confirm('حذف المنشور نهائياً؟')) return; await DB.deletePost(b.dataset.d); await load(); show(); toast('تم الحذف'); });
 }
 function vEdit() {
@@ -28,15 +43,17 @@ function vEdit() {
   $('#pane').innerHTML = `<div class="panel"><label>العنوان</label><input id="t" maxlength="200" value="${esc(p.title)}">
   <div class="row2"><div><label>القسم</label><select id="c">${CATS.map(c => `<option value="${esc(c.id)}" ${c.id === p.categoryId ? 'selected' : ''}>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('')}</select></div>
   <div><label>رابط صورة الغلاف (اختياري)</label><input id="v" dir="ltr" placeholder="https://..." value="${esc(p.cover && p.cover.indexOf('demo:') ? p.cover : '')}"></div></div>
+  <label>صورة مشاركة مخصصة (اختياري، لو موجودة بتتستخدم بدل الصورة اللي بتتولد تلقائي)</label><input id="si" dir="ltr" placeholder="https://..." value="${esc(p.shareImg || '')}">
   <label>النص (سطر فاضي بين كل فقرتين)</label><textarea id="b" maxlength="20000">${esc(p.body)}</textarea>
   <div class="err" id="er"></div>
   <div class="actions"><button class="btn pri" id="pub">نشر</button><button class="btn" id="dr">حفظ كمسودة</button>${editing ? '<button class="btn" id="up">إلغاء النشر</button>' : ''}</div></div>`;
   const save = async (publish) => {
-    const t = $('#t').value.trim(), b = $('#b').value.trim(), v = $('#v').value.trim(), er = $('#er');
+    const t = $('#t').value.trim(), b = $('#b').value.trim(), v = $('#v').value.trim(), si = $('#si').value.trim(), er = $('#er');
     if (!t || !b) { er.textContent = 'العنوان والنص مطلوبين.'; return; }
     if (!$('#c').value) { er.textContent = 'اعمل قسم الأول من تبويب الأقسام.'; return; }
     if (v && !/^https?:\/\//i.test(v)) { er.textContent = 'رابط الصورة لازم يبدأ بـ https://'; return; }
-    try { await DB.savePost({ ...p, title: t, body: b, cover: v || (p.cover && p.cover.indexOf('demo:') === 0 ? p.cover : ''), categoryId: $('#c').value }, publish, !!(CATS.find(c => c.id === $('#c').value) || {}).exclusive); }
+    if (si && !/^https:\/\//i.test(si)) { er.textContent = 'رابط صورة المشاركة لازم يبدأ بـ https://'; return; }
+    try { await DB.savePost({ ...p, shareImg: si, title: t, body: b, cover: v || (p.cover && p.cover.indexOf('demo:') === 0 ? p.cover : ''), categoryId: $('#c').value }, publish, !!(CATS.find(c => c.id === $('#c').value) || {}).exclusive); }
     catch (e) { er.textContent = 'فشل الحفظ: ' + e.message; return; }
     await load(); tab = 'posts'; editing = null; show(); toast(publish ? 'تم النشر' : 'تم حفظ المسودة');
   };

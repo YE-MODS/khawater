@@ -109,8 +109,20 @@ function renderNotice(S) {
   }
 }
 function siteUrl() { return location.host + location.pathname.replace(/(index|admin)\.html$/, '').replace(/\/$/, ''); }
+// صورة مشاركة مخصصة للبوست: لو الرابط شغال (ويسمح بـ CORS) بتتستخدم بدل الصورة المتولدة، وإلا بنرجع للمتولدة
+function loadCustomImg(url) {
+  return new Promise(res => { try { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im.naturalWidth > 0 ? im : null); im.onerror = () => res(null); im.src = url; setTimeout(() => res(null), 8000); } catch (e) { res(null); } });
+}
 async function renderCard(post, catName, siteName, themeKey, o) {
   o = o || {};
+  if (post.shareImg && /^https:\/\//i.test(post.shareImg)) {
+    const im = await loadCustomImg(post.shareImg);
+    if (im) {
+      const W = 1080, H = Math.max(600, Math.min(2400, Math.round(W * im.naturalHeight / im.naturalWidth))), c = document.createElement('canvas');
+      c.width = W; c.height = H; c.getContext('2d').drawImage(im, 0, 0, W, H);
+      try { c.toDataURL('image/png'); return c; } catch (e) {}
+    }
+  }
   const S0 = window.SITE_SET || {}, subNm = o.subName ? String(o.subName).trim() : '';
   const showSig = !o.noSignature || !!subNm, showWm = !o.noWatermark;
   const T = CARD_THEMES[themeKey] || CARD_THEMES.light;

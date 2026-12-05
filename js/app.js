@@ -15,9 +15,15 @@ function card(p) {
 const catCount = (id) => POSTS.filter(p => p.categoryId === id).length;
 function chips(active) {
   const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${href}">${txt}</a>`;
-  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#/">الكل</a>` + ch('latest', '#/latest', 'أحدث') +
+  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="#/">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') +
     CATS.map(c => ch(c.id, '#/c/' + esc(c.id), (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
     ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
+}
+// بوستات مشابهة: ٣ من نفس القسم (الأحدث أولا)، ولو أقل من ٣ نكمل بأحدث بوستات الموقع
+function relatedHtml(p) {
+  let r = POSTS.filter(x => x.id !== p.id && x.categoryId === p.categoryId).slice(0, 3);
+  if (r.length < 3) r = r.concat(POSTS.filter(x => x.id !== p.id && !r.includes(x)).slice(0, 3 - r.length));
+  return r.length ? `<section class="rel"><h2>اقرأ كمان</h2><div class="grid">${r.map(card).join('')}</div></section>` : '';
 }
 function route() {
   const h = location.hash.replace(/^#\/?/, ''), [t, id] = h.split('/');
@@ -27,7 +33,7 @@ function route() {
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="#/">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
     app.innerHTML = `<article class="post"><a class="back" href="#/c/${esc(p.categoryId)}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
-    <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>`;
+    <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
     $('#fv').onclick = () => { $('#fv').textContent = toggleFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'; };
     if ($('#im')) $('#im').onclick = () => openShareImage(full, catName(p.categoryId), SET.siteName, { noWatermark: PERMS.noWatermark, noSignature: PERMS.noSignature, subName: PERMS.subName ? subDisplayName(MP) : '' });
@@ -37,26 +43,27 @@ function route() {
       DB.vipBody(p.id).then(b => { full = Object.assign({}, p, { body: b, locked: false }); $('#bd').innerHTML = paragraphs(b); $('.actions', app).hidden = false; })
         .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>' + (MEMBER() ? 'خطتك لا تشمل الأقسام الحصرية' : ENDED() ? 'انتهى اشتراكك' : 'محتوى حصري للمشتركين') + '</b><p>' + (MEMBER() ? 'اطلب ترقية اشتراكك عشان تقرأ الخاطرة كاملة.' : ENDED() ? 'جدّد اشتراكك أو اكتب كود جديد عشان تكمل قراءة الأقسام الحصرية.' : 'اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.') + '</p><button class="btn pri" id="lkb">' + (ENDED() || MEMBER() ? 'كود جديد' : 'عندي كود') + '</button>' + ((ENDED() || MEMBER()) && waLink(SET) ? ' <a class="btn" href="' + esc(waLink(SET)) + '" target="_blank" rel="noopener">جدّد على واتساب</a>' : '') + '</div>'; $('#lkb').onclick = codeDialog; });
     }
-    // مشاهدة واحدة لكل زائر لكل بوست في اليوم
-    const k = 'kv_' + p.id, day = new Date().toDateString();
-    if (localStorage.getItem(k) !== day) {
-      localStorage.setItem(k, day);
-      DB.hit(p.id).then(n => { VIEWS[p.id] = n; const e = $('#vc'); if (e) e.textContent = nAr(n); }).catch(() => localStorage.removeItem(k));
-    }
+    // مشاهدة واحدة لكل زائر لكل بوست في الجلسة الواحدة (تتصفر لما يقفل المتصفح)
+    const k = 'kv_' + p.id;
+    let seen = false; try { seen = !!sessionStorage.getItem(k); if (!seen) sessionStorage.setItem(k, '1'); } catch (e) {}
+    if (!seen) DB.hit(p.id).then(n => { VIEWS[p.id] = n; const e = $('#vc'); if (e) e.textContent = nAr(n); }).catch(() => { try { sessionStorage.removeItem(k); } catch (e) {} });
     const txt = () => full.title + '\n\n' + full.body;
     $('#cp').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(txt()) : Promise.reject()).then(() => toast('تم النسخ'), () => toast('تعذر النسخ')); };
     $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: location.href }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(location.href), toast('تم نسخ الرابط'));
     return;
   }
-  if (t === 'latest' || t === 'fav' || t === 'about') {
-    chips(t); document.title = ({ latest: 'أحدث البوستات', fav: 'المفضلة', about: 'من نحن' })[t] + ' | ' + SET.siteName;
+  if (t === 'latest' || t === 'top' || t === 'fav' || t === 'about') {
+    chips(t); document.title = ({ latest: 'أحدث البوستات', top: 'الأكثر قراءة', fav: 'المفضلة', about: 'من نحن' })[t] + ' | ' + SET.siteName;
     if (t === 'about') {
       const w = waLink(SET);
       app.innerHTML = `<section class="hero"><h1>من نحن</h1><div class="orn">✦ ✦ ✦</div></section><article class="post" style="padding-top:6px"><div class="body">${paragraphs(SET.about || 'خواطر مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.')}</div>${w ? `<div class="actions"><a class="btn pri" href="${esc(w)}" target="_blank" rel="noopener">تواصل معنا على واتساب</a></div>` : ''}${sponsorHtml(SET)}</article>`;
       return;
     }
-    const f = favs(), list = t === 'latest' ? POSTS.slice(0, 20) : POSTS.filter(p => f.includes(p.id));
-    const head = t === 'latest' ? `<h1>أحدث البوستات</h1><p>آخر ${list.length} منشور</p>` : `<h1>المفضلة</h1><p>${list.length} محفوظ على جهازك</p>`;
+    const f = favs();
+    const ranked = POSTS.filter(p => VIEWS[p.id] > 0).sort((a, b) => (VIEWS[b.id] - VIEWS[a.id]) || (b.createdAt - a.createdAt)).slice(0, 20);
+    const noData = t === 'top' && !ranked.length;
+    const list = t === 'latest' ? POSTS.slice(0, 20) : t === 'top' ? (noData ? POSTS.slice(0, 20) : ranked) : POSTS.filter(p => f.includes(p.id));
+    const head = t === 'top' ? `<h1>الأكثر قراءة</h1><p>${noData ? 'لسه مفيش مشاهدات كفاية، دي أحدث البوستات لحد ما الأرقام تتجمع' : 'أعلى ' + nAr(list.length) + ' بوست من حيث المشاهدات'}</p>` : t === 'latest' ? `<h1>أحدث البوستات</h1><p>آخر ${list.length} منشور</p>` : `<h1>المفضلة</h1><p>${list.length} محفوظ على جهازك</p>`;
     app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : 'لا توجد منشورات بعد.'}</div>`);
     return;
   }

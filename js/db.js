@@ -61,6 +61,7 @@
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).sort((a, b) => b.createdAt - a.createdAt); },
     async drafts() { return toList(await read('drafts')).sort((a, b) => b.createdAt - a.createdAt); },
+    async resetViews(id) { await write('views/' + id, null); },
     async views() { try { return await read('views'); } catch (e) { return {}; } },
     // عدّاد المشاهدات: زيادة واحدة بس (القواعد ترفض أي قيمة تانية)
     async hit(id) {
@@ -73,7 +74,7 @@
     // نشر في قسم عادي: posts فيها كل حاجة. نشر في قسم حصري: posts فيها العنوان بس (وعلامة locked)،
     // والنص الحقيقي في vip (مقفول، يقراه المشتركين بس). مسودة: drafts.
     async savePost(p, publish, exclusive) {
-      const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt };
+      const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}) };
       if (!publish) { await write('drafts/' + p.id, rec); await write('posts/' + p.id, null); await write('vip/' + p.id, null); return; }
       if (exclusive) {
         await write('vip/' + p.id, { body: p.body });
@@ -91,7 +92,7 @@
       for (const p of posts.filter(x => x.categoryId === cat.id)) {
         const full = p.locked ? ((vip[p.id] || {}).body || '') : p.body;
         if (!full) continue;
-        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt };
+        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}) };
         if (flag) { await write('vip/' + p.id, { body: full }); await write('posts/' + p.id, Object.assign({}, rec, { body: LOCKED_TEXT, locked: true })); }
         else { await write('posts/' + p.id, rec); await write('vip/' + p.id, null); }
       }

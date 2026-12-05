@@ -108,7 +108,7 @@ function codeDialog() {
   $('#co', ov).onclick = async () => {
     const e = $('#ce', ov); e.textContent = ''; $('#co', ov).disabled = true;
     try { await DB.redeem($('#cd', ov).value); toast('تم تفعيل الاشتراك'); setTimeout(() => location.reload(), 600); }
-    catch (x) { e.textContent = x.message === 'anon-off' ? 'الاشتراك لسه مش متفعّل على الموقع.' : 'الكود غير صحيح أو موقوف.'; $('#co', ov).disabled = false; }
+    catch (x) { e.textContent = x.message === 'anon-off' ? 'الاشتراك لسه مش متفعّل على الموقع.' : 'الكود غير صحيح أو موقوف أو منتهي.'; $('#co', ov).disabled = false; }
   };
   setTimeout(() => $('#cd', ov).focus(), 50);
 }

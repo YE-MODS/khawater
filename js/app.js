@@ -1,8 +1,10 @@
-let CATS = [], POSTS = [], SET = {}, VIEWS = {}, SUB = false;
+let CATS = [], POSTS = [], SET = {}, VIEWS = {}, MP = null, PERMS = { vip: false, noWatermark: false, noSignature: false, download: true, subName: false };
 // المفضلة: محفوظة على الجهاز بس
 const favs = () => { try { return JSON.parse(localStorage.getItem('khawater_favs')) || []; } catch (e) { return []; } };
 const isFav = (id) => favs().includes(id);
 function toggleFav(id) { let f = favs(); f = f.includes(id) ? f.filter(x => x !== id) : [id, ...f]; localStorage.setItem('khawater_favs', JSON.stringify(f.slice(0, 500))); return f.includes(id); }
+const MEMBER = () => !!(MP && MP.kind === 'member');
+function upsellHtml() { const w = waLink(SET); return `<p class="upsell">${MEMBER() ? 'حفظ البوست كصورة مش في خطة اشتراكك.' : 'حفظ البوست كصورة للمشتركين.'} ${w ? `<a href="${esc(w)}" target="_blank" rel="noopener">اطلب كود الاشتراك على واتساب</a>` : ''}${MEMBER() ? '' : ' <a id="upb" style="cursor:pointer">عندي كود</a>'}</p>`; }
 const ENDED = () => !!localStorage.getItem('khawater_code');
 const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
 const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
@@ -25,14 +27,15 @@ function route() {
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="#/">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
     app.innerHTML = `<article class="post"><a class="back" href="#/c/${esc(p.categoryId)}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
-    <div class="actions"><button class="btn pri" id="cp">نسخ النص</button><button class="btn" id="im">حفظ كصورة</button><button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${sponsorHtml(SET)}</article>`;
+    <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>`;
     let full = p;
     $('#fv').onclick = () => { $('#fv').textContent = toggleFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'; };
-    $('#im').onclick = () => openShareImage(full, catName(p.categoryId), SET.siteName, SUB);
+    if ($('#im')) $('#im').onclick = () => openShareImage(full, catName(p.categoryId), SET.siteName, { noWatermark: PERMS.noWatermark, noSignature: PERMS.noSignature, subName: PERMS.subName ? subDisplayName(MP) : '' });
+    { const ub = $('#upb'); if (ub) ub.onclick = codeDialog; }
     if (p.locked) {
       $('.actions', app).hidden = true;
-      DB.vipBody(p.id).then(b => { full = Object.assign({}, p, { body: b, locked: false }); $('#bd').innerHTML = paragraphs(b); $('.actions', app).hidden = false; SUB = true; })
-        .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>' + (ENDED() ? 'انتهى اشتراكك' : 'محتوى حصري للمشتركين') + '</b><p>' + (ENDED() ? 'جدّد اشتراكك أو اكتب كود جديد عشان تكمل قراءة الأقسام الحصرية.' : 'اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.') + '</p><button class="btn pri" id="lkb">' + (ENDED() ? 'كود جديد' : 'عندي كود') + '</button>' + (ENDED() && waLink(SET) ? ' <a class="btn" href="' + esc(waLink(SET)) + '" target="_blank" rel="noopener">جدّد على واتساب</a>' : '') + '</div>'; $('#lkb').onclick = codeDialog; });
+      DB.vipBody(p.id).then(b => { full = Object.assign({}, p, { body: b, locked: false }); $('#bd').innerHTML = paragraphs(b); $('.actions', app).hidden = false; })
+        .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>' + (MEMBER() ? 'خطتك لا تشمل الأقسام الحصرية' : ENDED() ? 'انتهى اشتراكك' : 'محتوى حصري للمشتركين') + '</b><p>' + (MEMBER() ? 'اطلب ترقية اشتراكك عشان تقرأ الخاطرة كاملة.' : ENDED() ? 'جدّد اشتراكك أو اكتب كود جديد عشان تكمل قراءة الأقسام الحصرية.' : 'اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.') + '</p><button class="btn pri" id="lkb">' + (ENDED() || MEMBER() ? 'كود جديد' : 'عندي كود') + '</button>' + ((ENDED() || MEMBER()) && waLink(SET) ? ' <a class="btn" href="' + esc(waLink(SET)) + '" target="_blank" rel="noopener">جدّد على واتساب</a>' : '') + '</div>'; $('#lkb').onclick = codeDialog; });
     }
     // مشاهدة واحدة لكل زائر لكل بوست في اليوم
     const k = 'kv_' + p.id, day = new Date().toDateString();
@@ -66,9 +69,10 @@ function route() {
 (async function () {
   $('#themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
   try {
-    [SET, CATS, POSTS, VIEWS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.views()]);
+    [SET, CATS, POSTS, VIEWS, MP] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.views(), DB.myPlan()]);
+    PERMS = planPerms(MP, SET);
   } catch (e) { $('#app').innerHTML = '<div class="empty">تعذر تحميل البيانات. تأكد من إعدادات فايربيز.</div>'; return; }
-  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; renderFooter(SET); renderNotice(SET); { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v && f) f.onclick = codeDialog; }).catch(() => {});
+  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; renderFooter(SET); renderNotice(SET); { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } { const v = MP && MP.kind !== 'free'; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) { f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v) f.onclick = codeDialog; } }
   $('#app').addEventListener('click', (e) => {
     const b = e.target.closest('.fav'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const on = toggleFav(b.dataset.f); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';

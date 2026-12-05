@@ -20,12 +20,18 @@
       v2: { title: 'رسالة إلى قلب متعب', categoryId: 'vip', createdAt: now - 30 * 3600000, body: 'محتوى حصري للمشتركين', locked: true, cover: '' },
       p6: { title: 'صباح الخير', categoryId: 'islami', createdAt: now - 9 * DAY, body: 'أصبحنا وأصبح الملك لله. اللهم ما أصبح بنا من نعمة فمنك وحدك لا شريك لك، فلك الحمد ولك الشكر.', cover: '' }
     },
-    codes: { 'KH7M-4QXR': { label: 'مشترك تجريبي', active: true, createdAt: now - 5 * DAY, expiresAt: now + 25 * DAY }, 'KHB2-9TWP': { label: 'أحمد', active: false, createdAt: now - 9 * DAY, expiresAt: now + 21 * DAY }, 'KHEX-2222': { label: 'منتهي', active: true, createdAt: now - 40 * DAY, expiresAt: now - 10 * DAY } },
+    codes: { 'KH7M-4QXR': { label: 'مشترك تجريبي', planId: 'gold', active: true, createdAt: now - 5 * DAY, expiresAt: now + 25 * DAY }, 'KHB2-9TWP': { label: 'أحمد', planId: 'read', active: false, createdAt: now - 9 * DAY, expiresAt: now + 21 * DAY }, 'KHEX-2222': { label: 'منتهي', active: true, createdAt: now - 40 * DAY, expiresAt: now - 10 * DAY } },
+    plans: {
+      free: { name: 'زائر (بدون كود)', order: 0, free: true, perms: { vip: false, noWatermark: false, noSignature: false, download: true, subName: false } },
+      gold: { name: 'ذهبي', order: 1, perms: { vip: true, noWatermark: true, noSignature: true, download: true, subName: false } },
+      read: { name: 'قراءة فقط', order: 2, perms: { vip: true, noWatermark: false, noSignature: false, download: false, subName: true } }
+    },
     members: { m1: 'KH7M-4QXR', m2: 'KH7M-4QXR' },
     vip: { v1: { body: 'هذا نص حصري للمشتركين فقط.\n\nيظهر هنا النص الكامل للخاطرة بعد تفعيل الكود.' }, v2: { body: 'خاطرة ثانية حصرية.\n\nلا تظهر لغير المشتركين أبداً.' } },
     views: { p1: 128, p2: 340, p3: 57, p4: 91, p5: 214, p6: 33 },
     drafts: { d1: { title: 'مسودة: خاطرة عن الصبر', categoryId: 'islami', createdAt: now - 3600000, body: 'الصبر جميل، وما بعده أجمل.', cover: '' } }
   };
+  const PERM_KEYS = ['vip', 'noWatermark', 'noSignature', 'download', 'subName'];
   const LS = 'khawater_demo_v1';
   const demoLoad = () => { try { return JSON.parse(localStorage.getItem(LS)) || JSON.parse(JSON.stringify(SEED)); } catch (e) { return JSON.parse(JSON.stringify(SEED)); } };
   const demoSave = (d) => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) {} };
@@ -50,7 +56,7 @@
   }
 
   window.DB = {
-    DEMO, LOCKED_TEXT,
+    DEMO, PERM_KEYS, LOCKED_TEXT,
     async settings() { return Object.assign({ siteName: 'خواطر', tagline: '', about: '', contactPhone: '201033838648', contactText: 'السلام عليكم، عايز أشترك في خواطر وآخد كود الاشتراك.', sponsorOn: '', sponsorName: '', sponsorText: '', sponsorUrl: '', sponsorImage: '' }, await read('settings')); },
     async categories() { return toList(await read('categories')).sort((a, b) => a.order - b.order); },
     async posts() { return toList(await read('posts')).sort((a, b) => b.createdAt - a.createdAt); },
@@ -95,9 +101,46 @@
     async codes() { try { return toList(await read('codes')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { return []; } },
     async members() { try { return await read('members'); } catch (e) { return {}; } },
     genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint32Array(8); crypto.getRandomValues(r); const t = Array.from(r, x => A[x % A.length]).join(''); return t.slice(0, 4) + '-' + t.slice(4); },
-    async saveCode(c) { await write('codes/' + c.id, Object.assign({ label: c.label, active: !!c.active, createdAt: c.createdAt }, c.expiresAt ? { expiresAt: c.expiresAt } : {})); },
+    async saveCode(c) { await write('codes/' + c.id, Object.assign({ label: c.label, active: !!c.active, createdAt: c.createdAt }, c.expiresAt ? { expiresAt: c.expiresAt } : {}, c.planId ? { planId: c.planId } : {}, c.displayName ? { displayName: c.displayName } : {})); },
     async deleteCode(id) { await write('codes/' + id, null); },
     normCode(t) { const x = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); return x.length === 8 ? x.slice(0, 4) + '-' + x.slice(4) : x; },
+    // ---- الخطط: كل خطة ليها 5 مفاتيح (vip, noWatermark, noSignature, download, subName) ----
+    FREE_PLAN: { id: 'free', name: 'زائر (بدون كود)', order: 0, free: true, perms: { vip: false, noWatermark: false, noSignature: false, download: true, subName: false } },
+    async plans() {
+      let l = []; try { l = toList(await read('plans')); } catch (e) {}
+      l = l.map(p => Object.assign({}, p, { perms: Object.assign({ vip: false, noWatermark: false, noSignature: false, download: false, subName: false }, p.perms || {}) }));
+      if (!l.some(p => p.id === 'free')) l.push(Object.assign({}, this.FREE_PLAN, { seeded: true }));
+      return l.sort((a, b) => (a.id === 'free' ? -1 : b.id === 'free' ? 1 : a.order - b.order));
+    },
+    async savePlan(p) {
+      const perms = {}; PERM_KEYS.forEach(k => perms[k] = !!p.perms[k]); if (p.id === 'free') perms.download = true;
+      await write('plans/' + p.id, Object.assign({ name: p.name, order: p.order, perms }, p.id === 'free' ? { free: true } : {}));
+    },
+    async deletePlan(id) { await write('plans/' + id, null); },
+    // خطة الزائر الحالي: أدمن، أو مشترك بكود (خطة الكود)، أو زائر عادي (الخطة المجانية)
+    async myPlan() {
+      const free = (await this.plans()).find(p => p.id === 'free') || this.FREE_PLAN;
+      const out = { kind: 'free', code: '', plan: free, free };
+      try {
+        if (DEMO) {
+          const c = localStorage.getItem('khawater_demo_sub'), d = demoLoad(), r = c && d.codes && d.codes[c];
+          if (r && r.active && (!r.expiresAt || r.expiresAt > Date.now())) { out.kind = 'member'; out.code = c; out.rec = r; }
+        } else {
+          const u = await authReady;
+          if (u && !u.isAnonymous) { try { await fdb.ref('codes').once('value'); out.kind = 'admin'; return out; } catch (e) {} }
+          if (u) {
+            const m = await fdb.ref('members/' + u.uid).once('value');
+            if (m.exists()) { out.code = m.val(); const r = await fdb.ref('codes/' + out.code).once('value'); if (r.exists()) { out.kind = 'member'; out.rec = r.val(); } }
+          }
+        }
+        if (out.kind === 'member') {
+          const pid = out.rec.planId;
+          if (pid) { const pl = (await this.plans()).find(p => p.id === pid); out.plan = pl && pid !== 'free' ? pl : free; out.broken = !pl; }
+          else out.plan = null; // كود قديم من غير خطة
+        }
+      } catch (e) {}
+      return out;
+    },
     // هل الزائر مشترك؟ (بيقرا حاجة مقفولة لا يقراها غير المشتركين)
     async isSubscriber() {
       if (DEMO) { const c = localStorage.getItem('khawater_demo_sub'); const d = demoLoad(); return !!(c && d.codes && d.codes[c] && d.codes[c].active && (!d.codes[c].expiresAt || d.codes[c].expiresAt > Date.now())); }
@@ -107,7 +150,7 @@
       return false;
     },
     async vipBody(id) {
-      if (DEMO) { if (!(await this.isSubscriber())) throw new Error('denied'); return ((demoLoad().vip || {})[id] || {}).body || ''; }
+      if (DEMO) { if (!planPerms(await this.myPlan(), demoLoad().settings).vip) throw new Error('denied'); return ((demoLoad().vip || {})[id] || {}).body || ''; }
       await authReady; const s = await fdb.ref('vip/' + id).once('value'); return (s.val() || {}).body || '';
     },
     async redeem(code) {

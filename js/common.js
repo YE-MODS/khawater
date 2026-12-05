@@ -22,6 +22,18 @@ function toggleTheme() {
   const b = $('#themeBtn'); if (b) b.textContent = n === 'dark' ? '☀' : '☾';
 }
 
+// صلاحيات الزائر الحالية من نتيجة DB.myPlan(): الأدمن كل حاجة، كود قديم من غير خطة = الوضع القديم، غير كده صلاحيات الخطة
+function planPerms(mp, S) {
+  const F = { vip: false, noWatermark: false, noSignature: false, download: true, subName: false };
+  if (!mp) return F;
+  if (mp.kind === 'admin') return { vip: true, noWatermark: false, noSignature: false, download: true, subName: false };
+  if (!mp.plan) { return { vip: true, noWatermark: true, noSignature: true, download: true, subName: false }; }
+  const r = Object.assign({}, F, { download: false }, mp.plan.perms);
+  if (mp.kind === 'free') r.download = true; // الزائر من غير اشتراك دايماً يقدر ينزّل الصورة
+  return r;
+}
+// الاسم اللي يظهر على صورة المشترك: الاسم المخصص للكود، وإلا اسم الكود
+const subDisplayName = (mp) => mp && mp.kind === 'member' && mp.rec ? String(mp.rec.displayName || mp.rec.label || '').trim() : '';
 const nAr = (n) => Number(n || 0).toLocaleString('ar-EG');
 // ---------- مشاركة البوست كصورة ----------
 const CARD_THEMES = {
@@ -97,7 +109,10 @@ function renderNotice(S) {
   }
 }
 function siteUrl() { return location.host + location.pathname.replace(/(index|admin)\.html$/, '').replace(/\/$/, ''); }
-async function renderCard(post, catName, siteName, themeKey, noBrand) {
+async function renderCard(post, catName, siteName, themeKey, o) {
+  o = o || {};
+  const S0 = window.SITE_SET || {}, subNm = o.subName ? String(o.subName).trim() : '';
+  const showSig = !o.noSignature || !!subNm, showWm = !o.noWatermark;
   const T = CARD_THEMES[themeKey] || CARD_THEMES.light;
   try { await Promise.all([document.fonts.load('700 60px Amiri', 'خواطر'), document.fonts.load('44px "Noto Naskh Arabic"', 'خواطر')]); } catch (e) {}
   const W = 1080, P = 110, maxW = W - P * 2;
@@ -107,7 +122,7 @@ async function renderCard(post, catName, siteName, themeKey, noBrand) {
   ctx.font = titleF; const tl = wrapLines(ctx, post.title, maxW);
   ctx.font = bodyF; const bl = wrapLines(ctx, post.body, maxW);
   const TL = 108, BL = 80;
-  const H = Math.max(1080, 150 + 60 + 40 + tl.length * TL + 70 + bl.length * BL + (noBrand ? 130 : 200));
+  const H = Math.max(1080, 150 + 60 + 40 + tl.length * TL + 70 + bl.length * BL + (!showSig ? 130 : subNm ? 170 : 200));
   cv.width = W; cv.height = H; ctx = cv.getContext('2d'); ctx.direction = 'rtl';
   ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = T.frame; ctx.lineWidth = 3; ctx.strokeRect(40, 40, W - 80, H - 80);
@@ -123,8 +138,8 @@ async function renderCard(post, catName, siteName, themeKey, noBrand) {
   ctx.fillStyle = T.body; ctx.font = bodyF; ctx.textAlign = center ? 'center' : 'right';
   const bx = center ? W / 2 : W - P;
   bl.forEach(l => { y += BL; if (l) ctx.fillText(l, bx, y - 20); });
-  if (!noBrand) {
-    const S = window.SITE_SET || {}, l1 = String(S.sigLine1 !== undefined ? S.sigLine1 : siteName).trim(), l2 = String(S.sigLine2 !== undefined ? S.sigLine2 : siteUrl()).trim();
+  if (showSig) {
+    const S = S0, l1 = subNm || String(S.sigLine1 !== undefined ? S.sigLine1 : siteName).trim(), l2 = subNm ? '' : String(S.sigLine2 !== undefined ? S.sigLine2 : siteUrl()).trim();
     const fit = (t, tpl, size, min) => { let z = size; for (; z > min; z -= 2) { ctx.font = tpl.replace('#', z); if (ctx.measureText(t).width <= maxW) return t; } ctx.font = tpl.replace('#', min); if (ctx.measureText(t).width <= maxW) return t; let c = t; while (c.length > 1 && ctx.measureText(c + '…').width > maxW) c = c.slice(0, -1); return c + '…'; };
     ctx.textAlign = 'center';
     const dir = (t) => /[\u0600-\u06FF]/.test(t) ? 'rtl' : 'ltr', fx = (t) => t.replace(/@/g, '\u200E@');
@@ -134,8 +149,8 @@ async function renderCard(post, catName, siteName, themeKey, noBrand) {
     ctx.direction = 'inherit';
   }
   else { ctx.textAlign = 'center'; ctx.fillStyle = T.frame; ctx.font = '30px "Noto Naskh Arabic", serif'; ctx.fillText('✦  ✦  ✦', W / 2, H - 96); }
-  if (!noBrand) {
-    const S = window.SITE_SET || {}, wt = String(S.wmText !== undefined ? S.wmText : siteName).trim(), wa = WM_ALPHA[S.wmLevel || 'light'];
+  if (showWm) {
+    const S = S0, wt = String(S.wmText !== undefined ? S.wmText : siteName).trim(), wa = WM_ALPHA[S.wmLevel || 'light'];
     if (wt && wa) {
       ctx.save(); ctx.beginPath(); ctx.rect(62, 62, W - 124, H - 62 - 175); ctx.clip();
       ctx.globalAlpha = wa; ctx.fillStyle = T.body; ctx.font = '700 56px Amiri, "Noto Naskh Arabic", serif'; ctx.textAlign = 'center'; ctx.direction = /[\u0600-\u06FF]/.test(wt) ? 'rtl' : 'ltr';
@@ -147,14 +162,14 @@ async function renderCard(post, catName, siteName, themeKey, noBrand) {
   }
   return cv;
 }
-async function openShareImage(post, catName, siteName, sub) {
+async function openShareImage(post, catName, siteName, opts) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px';
   ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="max-width:min(100%,460px);height:auto;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
   document.body.appendChild(ov);
-  let cv = null, key = 'light', nb = !!sub;
+  let cv = null, key = 'light';
   const draw = async (k) => {
-    key = k; cv = await renderCard(post, catName, siteName, k, nb); $('#shI', ov).src = cv.toDataURL('image/png');
+    key = k; cv = await renderCard(post, catName, siteName, k, opts); $('#shI', ov).src = cv.toDataURL('image/png');
     ov.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
   };
   $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('') + `<button class="btn" id="shN">${sub ? '✓ بدون اسم الموقع' : '🔒 بدون اسم الموقع'}</button>`;

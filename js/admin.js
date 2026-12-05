@@ -1,18 +1,20 @@
-let CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, tab = 'posts', editing = null;
+let CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
 const app = $('#app');
 const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 async function load() {
-  [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll()]);
+  [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP, PLANS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll(), DB.plans()]);
+  const fp = PLANS.find(p => p.id === 'free');
+  if (fp && fp.seeded) { try { await DB.savePlan(fp); fp.seeded = false; } catch (e) {} }
   PUB = PUB.map(p => p.locked ? Object.assign({}, p, { body: (VIP[p.id] || {}).body || '' }) : p);
 }
 function tabs() {
-  const t = [['posts', 'المنشورات'], ['edit', 'منشور جديد'], ['cats', 'الأقسام'], ['subs', 'المشتركين'], ['settings', 'إعدادات الموقع']];
+  const t = [['posts', 'المنشورات'], ['edit', 'منشور جديد'], ['cats', 'الأقسام'], ['subs', 'المشتركين'], ['plans', 'الخطط'], ['settings', 'إعدادات الموقع']];
   return `<div class="tabs">${t.map(([k, n]) => `<button class="chip ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
 }
 function show() {
   app.innerHTML = tabs() + `<div id="pane"></div>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; if (tab === 'edit') editing = null; show(); });
-  ({ posts: vPosts, edit: vEdit, cats: vCats, subs: vSubs, settings: vSettings })[tab]();
+  ({ posts: vPosts, edit: vEdit, cats: vCats, subs: vSubs, plans: vPlans, settings: vSettings })[tab]();
 }
 function vPosts() {
   const all = [...PUB.map(p => ({ ...p, pub: 1 })), ...DRF.map(p => ({ ...p, pub: 0 }))].sort((a, b) => b.createdAt - a.createdAt);
@@ -63,6 +65,41 @@ function vCats() {
     await DB.deleteCategory(b.dataset.x); await load(); show();
   });
 }
+
+const PERM_INFO = [['vip', 'يفتح الخواطر الحصرية', 'الأقسام والبوستات المقفولة'], ['noWatermark', 'يشيل العلامة المائية', 'من صورة المشاركة'], ['noSignature', 'يشيل الاسم والتوقيع', 'السطرين اللي أسفل صورة المشاركة'], ['download', 'تنزيل البوست كصورة', 'زرار "حفظ كصورة"'], ['subName', 'اسم المشترك على الصورة', 'بدل توقيع الموقع (الاسم من الكود)']];
+const planCodes = (id) => CODES.filter(c => c.planId === id).length;
+const legacyCodes = () => CODES.filter(c => !c.planId).length;
+const swHtml = (p, k, t, d) => p.id === 'free' && k === 'download' ? `<label class="sw"><input type="checkbox" checked disabled><i></i><span>${t}<small>مفتوح دايماً للزائر من غير اشتراك</small></span></label>` : `<label class="sw"><input type="checkbox" data-p="${esc(p.id)}" data-k="${k}" ${p.perms[k] ? 'checked' : ''}><i></i><span>${t}<small>${d}</small></span></label>`;
+function vPlans() {
+  const free = PLANS.find(p => p.id === 'free'), paid = PLANS.filter(p => p.id !== 'free');
+  const item = (p, i) => `<div class="item"><div class="l"><b>${esc(p.name)}${p.id === 'free' ? '<span class="badge">للزائر من غير كود</span>' : `<span class="badge pub"><bdi>${nAr(planCodes(p.id))}</bdi> كود</span>`}</b></div>
+  <div style="flex:1 1 100%">${PERM_INFO.map(([k, t, d]) => swHtml(p, k, t, d)).join('')}</div>
+  <div class="row2">${p.id === 'free' ? '' : `<button class="btn sm" data-up="${esc(p.id)}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn sm" data-dn="${esc(p.id)}" ${i === paid.length - 1 ? 'disabled' : ''}>▼</button><button class="btn sm" data-rn="${esc(p.id)}">إعادة تسمية</button><button class="btn sm dng" data-dl="${esc(p.id)}">حذف</button>`}</div></div>`;
+  $('#pane').innerHTML = `<div class="panel"><p class="ui" style="font-size:13px;color:var(--muted)">الخطة مجموعة مفاتيح. اعمل خطط بقدر ما تحب، وكل كود اشتراك بتختار له خطة. الزائر من غير كود بياخد خطة "الزائر". أي تغيير في مفتاح بيتحفظ فوراً وبيسري على الكل.</p>
+  ${legacyCodes() ? `<p class="ui" style="font-size:13px;color:var(--muted)"><bdi>${nAr(legacyCodes())}</bdi> كود قديم من غير خطة، شغالين زي ما كانوا (يفتحوا الحصري، وينزّلوا الصورة من غير اسم ولا علامة). اختار لهم خطة من تبويب المشتركين لما تحب.</p>` : ''}
+  <div class="list" style="margin-top:16px">${[free].filter(Boolean).concat(paid).map((p, i) => item(p, p.id === 'free' ? 0 : i - 1)).join('')}</div>
+  <label>خطة جديدة</label><div class="row2"><input id="np" maxlength="40" placeholder="مثال: بدون علامة مائية"><button class="btn pri" id="addp" style="flex:none">إضافة</button></div></div>`;
+  const P = (id) => PLANS.find(x => x.id === id), rf = async () => { await load(); show(); };
+  $('#pane').querySelectorAll('input[data-k]').forEach(i => i.onchange = async () => { const p = P(i.dataset.p); p.perms[i.dataset.k] = i.checked; try { await DB.savePlan(p); toast('تم الحفظ'); } catch (e) { i.checked = !i.checked; toast('فشل الحفظ'); } });
+  $('#addp').onclick = async () => {
+    const n = $('#np').value.trim(); if (!n) { toast('اكتب اسم الخطة'); return; }
+    await DB.savePlan({ id: DB.newId(), name: n, order: Math.max(0, ...paid.map(c => c.order)) + 1, perms: { vip: true, noWatermark: false, noSignature: false, download: true, subName: false } }); await rf(); toast('تم إضافة الخطة');
+  };
+  $('#pane').querySelectorAll('[data-rn]').forEach(b => b.onclick = async () => { const p = P(b.dataset.rn), n = prompt('الاسم الجديد', p.name); if (n && n.trim()) { await DB.savePlan({ ...p, name: n.trim() }); await rf(); } });
+  const mv = (id, d) => async () => { const i = paid.findIndex(x => x.id === id), j = i + d; if (j < 0 || j >= paid.length) return; const a = paid[i], b = paid[j], o = a.order; await DB.savePlan({ ...a, order: b.order === a.order ? b.order + d : b.order }); await DB.savePlan({ ...b, order: o }); await rf(); };
+  $('#pane').querySelectorAll('[data-up]').forEach(b => b.onclick = mv(b.dataset.up, -1));
+  $('#pane').querySelectorAll('[data-dn]').forEach(b => b.onclick = mv(b.dataset.dn, 1));
+  $('#pane').querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+    const p = P(b.dataset.dl), used = CODES.filter(c => c.planId === p.id), others = paid.filter(x => x.id !== p.id);
+    if (used.length) {
+      if (!others.length) { alert(`في ${used.length} كود على الخطة دي ومفيش خطة تانية تنقلهم لها. اعمل خطة جديدة الأول.`); return; }
+      const r = prompt(`في ${used.length} كود على خطة "${p.name}". اكتب رقم الخطة اللي تنقلهم لها:\n` + others.map((x, i) => `${i + 1}) ${x.name}`).join('\n') + '\n\n(اضغط إلغاء عشان متحذفش)');
+      const t = others[(parseInt(r, 10) || 0) - 1]; if (!t) return;
+      for (const c of used) await DB.saveCode({ ...c, planId: t.id });
+    } else if (!confirm(`حذف خطة "${p.name}"؟`)) return;
+    await DB.deletePlan(p.id); await rf(); toast('تم الحذف');
+  });
+}
 function codeState(c) {
   const now = Date.now(), e = c.expiresAt;
   if (!e) return { cls: c.active ? 'pub' : '', txt: c.active ? 'مفعّل' : 'موقوف', end: 'بدون تاريخ انتهاء (دوس "المدة" وحدد مدة)' };
@@ -71,16 +108,20 @@ function codeState(c) {
   if (!c.active) return { cls: '', txt: 'موقوف', end: 'كان هينتهي ' + when };
   return { cls: 'pub', txt: 'مفعّل', end: 'ينتهي ' + when + ' | باقي <bdi>' + nAr(left) + ' يوم</bdi>' };
 }
+const planOpts = (sel, legacy) => (legacy ? '<option value="">قديم (بدون خطة)</option>' : '') + PLANS.filter(p => p.id !== 'free').map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
 function vSubs() {
   const dev = (id) => Object.values(MEMB).filter(v => v === id).length;
-  $('#pane').innerHTML = `<div class="panel"><p class="ui" style="font-size:13px;color:var(--muted)">كل مشترك ليه كود. ابعت الكود له، ولما يكتبه في الموقع بتفتحله الأقسام الحصرية وحفظ الصورة من غير اسم الموقع. عدد الأجهزة بيبان جنب كل كود، ولو لقيت كود اتشارك اوقفه.</p>
+  $('#pane').innerHTML = `<div class="panel"><p class="ui" style="font-size:13px;color:var(--muted)">كل مشترك ليه كود وخطة. ابعت الكود له، وصلاحياته بتيجي من الخطة اللي اخترتها (الخطط في تبويب الخطط). عدد الأجهزة بيبان جنب كل كود، ولو لقيت كود اتشارك اوقفه.</p>
   <label>اسم المشترك (ليك انت بس)</label><input id="nl" maxlength="60" placeholder="مثال: أحمد">
+  <label>الخطة</label><select id="npl">${planOpts('')}</select>
+  <label>الاسم على صورة المشترك (اختياري، لو الخطة فيها مفتاح الاسم، الافتراضي اسم المشترك)</label><input id="nn" maxlength="60" placeholder="اتركه فاضي لاستخدام الاسم أعلاه">
   <label>مدة الاشتراك بالأيام</label><div class="row2"><input id="nd" type="number" min="1" max="3650" value="30" dir="ltr"><button class="btn pri" id="nk" style="flex:none">إنشاء كود</button></div>
-  <div class="list" style="margin-top:18px">${CODES.map(c => { const st = codeState(c); return `<div class="item"><div class="l"><b>${esc(c.label)}<span class="badge ${st.cls}">${st.txt}</span></b><span class="m"><bdi dir="ltr" style="letter-spacing:1px">${esc(c.id)}</bdi> | <bdi>${nAr(dev(c.id))} جهاز</bdi></span><br><span class="m">${st.end}</span></div>
-  <div class="row2" style="flex:none"><button class="btn sm" data-cp="${esc(c.id)}">نسخ</button><button class="btn sm" data-d="${esc(c.id)}">المدة</button><button class="btn sm" data-t="${esc(c.id)}">${c.active ? 'إيقاف' : 'تفعيل'}</button><button class="btn sm dng" data-x="${esc(c.id)}">حذف</button></div></div>`; }).join('') || '<div class="empty">لا يوجد مشتركين بعد.</div>'}</div></div>`;
+  <div class="list" style="margin-top:18px">${CODES.map(c => { const st = codeState(c); return `<div class="item"><div class="l"><b>${esc(c.label)}<span class="badge ${st.cls}">${st.txt}</span></b><span class="m"><bdi dir="ltr" style="letter-spacing:1px">${esc(c.id)}</bdi> | <bdi>${nAr(dev(c.id))} جهاز</bdi></span><br><span class="m">${st.end}</span><br><span class="m">الاسم على الصورة: ${esc(c.displayName || c.label)}</span><br><select class="plansel" data-pl="${esc(c.id)}">${planOpts(c.planId || '', !c.planId)}</select></div>
+  <div class="row2" style="flex:none"><button class="btn sm" data-cp="${esc(c.id)}">نسخ</button><button class="btn sm" data-d="${esc(c.id)}">المدة</button><button class="btn sm" data-nm="${esc(c.id)}">الاسم</button><button class="btn sm" data-t="${esc(c.id)}">${c.active ? 'إيقاف' : 'تفعيل'}</button><button class="btn sm dng" data-x="${esc(c.id)}">حذف</button></div></div>`; }).join('') || '<div class="empty">لا يوجد مشتركين بعد.</div>'}</div></div>`;
   $('#nk').onclick = async () => {
     const l = $('#nl').value.trim(); if (!l) { toast('اكتب اسم المشترك'); return; }
-    const days = Math.max(1, Math.min(3650, parseInt($('#nd').value, 10) || 30)), id = DB.genCode(); await DB.saveCode({ id, label: l, active: true, createdAt: Date.now(), expiresAt: Date.now() + days * 86400000 }); await load(); show(); toast('الكود: ' + id);
+    if (!$('#npl').value) { toast('اعمل خطة الأول من تبويب الخطط'); return; }
+    const days = Math.max(1, Math.min(3650, parseInt($('#nd').value, 10) || 30)), id = DB.genCode(); await DB.saveCode({ id, label: l, planId: $('#npl').value, displayName: $('#nn').value.trim(), active: true, createdAt: Date.now(), expiresAt: Date.now() + days * 86400000 }); await load(); show(); toast('الكود: ' + id);
   };
   $('#pane').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.cp); toast('تم نسخ الكود'); });
   $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
@@ -89,6 +130,8 @@ function vSubs() {
     const base = r.trim().startsWith('+') ? Math.max(Date.now(), c.expiresAt || 0) : Date.now();
     await DB.saveCode({ ...c, expiresAt: base + n * 86400000 }); await load(); show(); toast('تم تحديث المدة');
   });
+  $('#pane').querySelectorAll('[data-pl]').forEach(b => b.onchange = async () => { const c = CODES.find(x => x.id === b.dataset.pl); if (!b.value) return; await DB.saveCode({ ...c, planId: b.value }); await load(); show(); toast('تم تغيير الخطة'); });
+  $('#pane').querySelectorAll('[data-nm]').forEach(b => b.onclick = async () => { const c = CODES.find(x => x.id === b.dataset.nm), n = prompt('الاسم اللي يظهر على صورة المشترك (سيبه فاضي لاستخدام اسم الكود)', c.displayName || ''); if (n === null) return; await DB.saveCode({ ...c, displayName: n.trim() }); await load(); show(); });
   $('#pane').querySelectorAll('[data-t]').forEach(b => b.onclick = async () => { const c = CODES.find(x => x.id === b.dataset.t); await DB.saveCode({ ...c, active: !c.active }); await load(); show(); });
   $('#pane').querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('حذف الكود؟ كل أجهزته هتفقد الاشتراك.')) return; await DB.deleteCode(b.dataset.x); await load(); show(); });
 }
@@ -128,7 +171,7 @@ function loginView() {
 async function start() {
   $('#outBtn').hidden = false; $('#outBtn').onclick = () => DB.logout();
   try { await load(); } catch (e) { app.innerHTML = '<div class="empty">تعذر تحميل البيانات. غالباً حسابك مش هو الأدمن المكتوب في القواعد.</div>'; return; }
-  const h = location.hash.replace('#', ''); if (['posts', 'edit', 'cats', 'subs', 'settings'].includes(h)) tab = h;
+  const h = location.hash.replace('#', ''); if (['posts', 'edit', 'cats', 'subs', 'plans', 'settings'].includes(h)) tab = h;
   show();
 }
 $('#themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';

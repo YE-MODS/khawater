@@ -68,7 +68,7 @@ function route() {
   try {
     [SET, CATS, POSTS, VIEWS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.views()]);
   } catch (e) { $('#app').innerHTML = '<div class="empty">تعذر تحميل البيانات. تأكد من إعدادات فايربيز.</div>'; return; }
-  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; renderFooter(SET); { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v && f) f.onclick = codeDialog; }).catch(() => {});
+  $('#siteName').textContent = SET.siteName; $('#about').textContent = (SET.about || '').length > 110 ? SET.about.slice(0, 110).replace(/\s+\S*$/, '') + '…' : (SET.about || ''); window.SITE_SET = SET; renderFooter(SET); renderNotice(SET); { const w = $('#waLink'), l = waLink(SET); if (w && l) { w.href = l; w.hidden = false; } } DB.isSubscriber().then(v => { SUB = v; if (v && $('#waLink')) $('#waLink').hidden = true; const f = $('#subLink'); if (f) f.textContent = v ? 'اشتراكك مفعّل ✓' : (ENDED() ? 'انتهى اشتراكك، جدّد' : 'تفعيل الاشتراك'); if (!v && f) f.onclick = codeDialog; }).catch(() => {});
   $('#app').addEventListener('click', (e) => {
     const b = e.target.closest('.fav'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const on = toggleFav(b.dataset.f); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';

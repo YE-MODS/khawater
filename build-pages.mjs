@@ -23,9 +23,10 @@ const iso = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa
 const paragraphs = (t) => String(t).split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 const clip = (t, n) => { const s = String(t).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
+const deriveTitle = (body, max = 60) => { const line = String(body == null ? '' : body).split(/\n/).map((x) => x.trim()).find((x) => x) || ''; let t = line.replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim(); if (t.length > max) { const k = t.lastIndexOf(' ', max); t = t.slice(0, k > max * 0.5 ? k : max).replace(/[\s.,،؛:؟?!]+$/, '') + '…'; } return t; };
 const list = Object.entries(posts)
   .filter(([id, p]) => /^[A-Za-z0-9_-]{1,60}$/.test(id) && p && typeof p.title === 'string' && Number.isFinite(p.createdAt))
-  .map(([id, p]) => ({ id, ...p })).sort((a, b) => b.createdAt - a.createdAt);
+  .map(([id, p]) => ({ id, ...p, title: String(p.title).trim() || deriveTitle(p.body) || 'خاطرة' })).sort((a, b) => b.createdAt - a.createdAt);
 
 
 // نضّف الصفحات القديمة المتولدة (اللي اتمسحت من قاعدة البيانات)، وسيب غيرها

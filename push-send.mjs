@@ -33,6 +33,7 @@ const db = async (method, p, body) => {
   if (!r.ok) throw new Error(`${method} ${p} → ${r.status}`);
   return r.json();
 };
+const deriveTitle = (body, max = 60) => { const line = String(body == null ? '' : body).split(/\n/).map((x) => x.trim()).find((x) => x) || ''; let t = line.replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim(); if (t.length > max) { const k = t.lastIndexOf(' ', max); t = t.slice(0, k > max * 0.5 ? k : max).replace(/[\s.,،؛:؟?!]+$/, '') + '…'; } return t; };
 const clip = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
 const queue = (await db('GET', 'pushQueue')) || {};
@@ -55,7 +56,7 @@ for (const id of ids) {
   const p = await db('GET', 'posts/' + id);
   if (!p || typeof p.title !== 'string') { console.log('البوست مش موجود، بشيله من الدور:', id); await db('DELETE', 'pushQueue/' + id); continue; }
   if (age > 3 * 86400000) { console.log('الطلب قديم (أكتر من ٣ أيام)، بشيله من الدور:', id); await db('DELETE', 'pushQueue/' + id); continue; }
-  const data = { title: clip(p.title, 90), body: p.locked ? 'خاطرة جديدة في قسم حصري للمشتركين' : clip(p.body, 110), url: `${SITE}p/${id}/`, icon: SITE + 'img/icon-192.png', tag: 'post-' + id };
+  const data = { title: clip(String(p.title).trim() || deriveTitle(p.body) || 'خاطرة', 90), body: p.locked ? 'خاطرة جديدة في قسم حصري للمشتركين' : clip(p.body, 110), url: `${SITE}p/${id}/`, icon: SITE + 'img/icon-192.png', tag: 'post-' + id };
   let ok = 0, dead = [], errs = [];
   for (let i = 0; i < tokens.length; i += 10) {
     const res = await Promise.all(tokens.slice(i, i + 10).map((t) => sendOne(t, data).catch((e) => 'err:' + e.message)));

@@ -16,6 +16,7 @@ const get = async (p) => {
 };
 const MAX_NEW = +process.env.AUDIO_MAX_PER_RUN || 20;   // أقصى عدد خواطر جديدة في الـ run الواحد (كل خاطرة = ملفين) (الباقي في الـ run اللي بعده)
 const MAX_CHARS = +process.env.AUDIO_MAX_CHARS || 5000;  // الخاطرة الأطول من كده بتتقرا بصوت الجهاز
+const deriveTitle = (body, max = 60) => { const line = String(body == null ? '' : body).split(/\n/).map((x) => x.trim()).find((x) => x) || ''; let t = line.replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim(); if (t.length > max) { const k = t.lastIndexOf(' ', max); t = t.slice(0, k > max * 0.5 ? k : max).replace(/[\s.,،؛:؟?!]+$/, '') + '…'; } return t; };
 const posts = (await get('posts')) || {}, cats = (await get('categories')) || {}, set = (await get('settings')) || {};
 // صوتين لكل خاطرة: f = نسائي (سلمى)، m = رجالي (شاكر). الأصوات ثابتة (ar-EG)
 const VOICES = { f: 'ar-EG-SalmaNeural', m: 'ar-EG-ShakirNeural' };
@@ -29,7 +30,7 @@ const want = [];
 for (const [id, p] of Object.entries(posts)) {
   if (!/^[A-Za-z0-9_-]{1,60}$/.test(id) || !p || typeof p.title !== 'string' || typeof p.body !== 'string') continue;
   if (p.locked === true || (cats[p.categoryId] || {}).exclusive === true) continue;
-  const text = p.title + '\n\n' + p.body;
+  const text = (String(p.title).trim() || deriveTitle(p.body) || 'خاطرة') + '\n\n' + p.body;
   if (text.length > MAX_CHARS) continue;
   want.push({ id, text, h: hash(text), t: p.createdAt || 0 });
 }

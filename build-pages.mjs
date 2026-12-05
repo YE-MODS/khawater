@@ -24,6 +24,7 @@ const paragraphs = (t) => String(t).split(/\n{2,}/).map((p) => `<p>${esc(p).repl
 const clip = (t, n) => { const s = String(t).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
 const deriveTitle = (body, max = 60) => { const line = String(body == null ? '' : body).split(/\n/).map((x) => x.trim()).find((x) => x) || ''; let t = line.replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim(); if (t.length > max) { const k = t.lastIndexOf(' ', max); t = t.slice(0, k > max * 0.5 ? k : max).replace(/[\s.,،؛:؟?!]+$/, '') + '…'; } return t; };
+const shownBody = (title, body) => { const b = String(body == null ? '' : body), lines = b.split('\n'), i = lines.findIndex((x) => x.trim()); if (i < 0) return b; const clean = lines[i].trim().replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim(); if (clean.length > 60 || String(title == null ? '' : title).trim() !== clean) return b; const rest = lines.slice(i + 1).join('\n').replace(/^\s+/, ''); return rest.trim() ? rest : b; };
 const list = Object.entries(posts)
   .filter(([id, p]) => /^[A-Za-z0-9_-]{1,60}$/.test(id) && p && typeof p.title === 'string' && Number.isFinite(p.createdAt))
   .map(([id, p]) => ({ id, ...p, title: String(p.title).trim() || deriveTitle(p.body) || 'خاطرة' })).sort((a, b) => b.createdAt - a.createdAt);
@@ -74,10 +75,10 @@ for (const p of list) {
   const locked = p.locked === true, url = `${SITE}p/${p.id}/`;
   const img = /^https:\/\//.test(p.shareImg || '') ? p.shareImg : /^https:\/\//.test(p.cover || '') ? p.cover : SITE + 'og.png';
   const ld = locked ? '' : `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, inLanguage: 'ar', datePublished: new Date(p.createdAt).toISOString(), mainEntityOfPage: url, image: img, publisher: { '@type': 'Organization', name: siteName } }).replace(/</g, '\\u003c')}</script>`;
-  const body = locked ? `<div class="lockbox"><div class="lk">🔒</div><b>محتوى حصري للمشتركين</b></div>` : `<div class="body">${paragraphs(p.body)}</div>`;
+  const body = locked ? `<div class="lockbox"><div class="lk">🔒</div><b>محتوى حصري للمشتركين</b></div>` : `<div class="body">${paragraphs(shownBody(p.title, p.body))}</div>`;
   emit('p/' + p.id, {
     title: `${p.title} | ${siteName}`, ogTitle: p.title, type: 'article', img, ld, noindex: locked,
-    desc: locked ? 'محتوى حصري للمشتركين في ' + siteName : clip(p.body, 155),
+    desc: locked ? 'محتوى حصري للمشتركين في ' + siteName : clip(shownBody(p.title, p.body), 155),
     pre: `<article class="post"><a class="back" href="./">← ${esc(cat || siteName)}</a><span class="tag">${esc(cat)}${cat ? ' | ' : ''}<bdi>${fmt(p.createdAt)}</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div>${body}</article>`,
   });
   if (!locked) addUrl(url, p.createdAt);

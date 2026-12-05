@@ -91,3 +91,36 @@ textarea{min-height:240px;font-family:var(--f-body);font-size:18px;line-height:2
 .fav{position:absolute;top:10px;left:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--gold);font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
 .fav.on{background:var(--gold);color:var(--accent-ink);border-color:var(--gold)}
 .badge.end{background:var(--danger);color:#fff}
+
+.upd-bar{display:flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);font-family:var(--f-ui);font-size:14px;padding:6px 12px}
+.upd-tr{flex:1;overflow:hidden;white-space:nowrap;min-width:0}
+.upd-tk{display:inline-flex;animation:updm 26s linear infinite;will-change:transform}
+.upd-tk span{padding-inline-end:48px}
+.upd-bar:hover .upd-tk,.upd-bar:focus-within .upd-tk{animation-play-state:paused}
+@keyframes updm{from{transform:translateX(0)}to{transform:translateX(50%)}}
+.upd-go{background:var(--accent-ink);color:var(--accent);border-radius:99px;padding:1px 12px;font-size:13px;white-space:nowrap;font-weight:600}
+.upd-x{background:none;border:0;color:inherit;font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+@media (prefers-reduced-motion:reduce){.upd-tk{animation:none}.upd-tk span:nth-child(2){display:none}.upd-tr{white-space:normal}}
+
+/* ---------- لوجو + سبلاش + حركة خفيفة (transform/opacity فقط) ---------- */
+.brand{display:flex;align-items:center;gap:10px}
+.brand-i{width:40px;height:40px;border-radius:10px;flex:none;animation:pop .6s cubic-bezier(.2,.8,.2,1) both}
+#splash{position:fixed;inset:0;z-index:100;background:#12171a;display:grid;place-items:center;transition:opacity .4s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash .sp-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+#splash .sp-in::before{content:"";position:absolute;width:340px;height:340px;top:-110px;border-radius:50%;background:radial-gradient(circle,rgba(214,169,84,.22),transparent 65%);animation:glow 2.4s ease-in-out infinite}
+#splash .sp-i{position:relative;border-radius:29px;animation:pop .7s cubic-bezier(.2,.8,.2,1) both}
+#splash .sp-w{position:relative;animation:rise .6s .25s cubic-bezier(.2,.7,.2,1) both}
+@keyframes pop{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes glow{0%,100%{opacity:.55;transform:scale(.95)}50%{opacity:1;transform:scale(1.05)}}
+header.top{animation:fade .4s both}
+.chips .chip{animation:rise .35s cubic-bezier(.2,.7,.2,1) both;transition:background .2s,color .2s,transform .15s}
+.chips .chip:active{transform:scale(.95)}
+.chips .chip:nth-child(2){animation-delay:.04s}.chips .chip:nth-child(3){animation-delay:.08s}.chips .chip:nth-child(4){animation-delay:.12s}.chips .chip:nth-child(5){animation-delay:.16s}.chips .chip:nth-child(6){animation-delay:.2s}.chips .chip:nth-child(7){animation-delay:.24s}.chips .chip:nth-child(8){animation-delay:.28s}
+#app>.hero,#app>.post{animation:fade .4s both}
+.grid .card{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.grid .card:nth-child(2){animation-delay:.05s}.grid .card:nth-child(3){animation-delay:.1s}.grid .card:nth-child(4){animation-delay:.15s}.grid .card:nth-child(5){animation-delay:.2s}.grid .card:nth-child(6){animation-delay:.25s}.grid .card:nth-child(n+7){animation-delay:.3s}
+.btn:active,.icon-btn:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.upd-tk span:nth-child(2){display:none}.upd-tr{white-space:normal}}

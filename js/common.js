@@ -249,25 +249,41 @@ function speechChunks(t) {
   return out.filter(x => x.trim());
 }
 const NO_AR = 'مفيش صوت عربي على جهازك. نزّله من: إعدادات الموبايل ‹ اللغة والإدخال ‹ تحويل النص إلى كلام ‹ تثبيت بيانات الصوت ‹ العربية. وبعدها جرّب تاني.';
+// خريطة الملفات الصوتية المتولدة (audio/index.json) — بتتحمّل مرة واحدة. فشلها مش مشكلة: بنقرأ بصوت الجهاز.
+let AUDIO_MAP = null, AUDIO_P = null;
+function audioHash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
+function loadAudioMap() {
+  if (!AUDIO_P) AUDIO_P = fetch(new URL('audio/index.json', document.baseURI || location.href), { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => { AUDIO_MAP = m && typeof m === 'object' ? m : {}; });
+  return AUDIO_P;
+}
+function genAudioUrl(id, text) {
+  if (!AUDIO_MAP || !/^[A-Za-z0-9_-]+$/.test(String(id || ''))) return '';
+  return AUDIO_MAP[id] === audioHash(text) ? new URL('audio/' + id + '.mp3', document.baseURI || location.href).href : '';
+}
 function listenInit(btn, getText, getAudio) {
   if (!btn) return;
   const note = document.createElement('div'); note.className = 'lsnote'; note.hidden = true; note.setAttribute('role', 'status');
   btn.parentElement.insertAdjacentElement('afterend', note);
   const say = (t) => { note.textContent = t || ''; note.hidden = !t; };
   const reset = () => { btn.textContent = '🔊 استمع'; btn.setAttribute('aria-pressed', 'false'); };
-  btn.setAttribute('aria-pressed', 'false');
+  btn.setAttribute('aria-pressed', 'false'); loadAudioMap();
   btn.onclick = () => {
     if (LSN) { stopListen(); return; }
     say('');
     const url = getAudio(), me = {};
     const done = () => { if (LSN === me) LSN = null; reset(); };
     if (url) {
-      const a = new Audio(url); me.stop = () => { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} done(); }; LSN = me;
+      const a = new Audio(url); let fell = false;
+      const fallback = () => { if (fell || LSN !== me) return; fell = true; try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} LSN = null; deviceVoice(); };
+      me.stop = () => { fell = true; try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} done(); }; LSN = me;
       btn.textContent = '⏹ إيقاف'; btn.setAttribute('aria-pressed', 'true');
-      a.onended = done; a.onerror = () => { done(); say('تعذر تشغيل الملف الصوتي.'); };
-      const pr = a.play(); if (pr && pr.catch) pr.catch(() => { done(); say('تعذر تشغيل الصوت.'); });
+      a.onended = () => { fell = true; done(); }; a.onerror = fallback;
+      const pr = a.play(); if (pr && pr.catch) pr.catch(fallback);
       return;
     }
+    deviceVoice();
+    function deviceVoice() {
+      const me = {}; const done = () => { if (LSN === me) LSN = null; reset(); };
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { say('متصفحك مش بيدعم القراءة بالصوت.'); return; }
     // كل الأصوات العربية المتاحة (ar-*) بالترتيب: مصري، بعدين أي حاجة. لو مفيش ولا واحد نجرب اللغة بس قبل ما نعلن الفشل
     const vs = speechSynthesis.getVoices() || [], ar = vs.filter(v => /^ar([-_]|$)/i.test(v.lang));
@@ -293,6 +309,7 @@ function listenInit(btn, getText, getAudio) {
     };
     try { speechSynthesis.cancel(); } catch (e) {}
     setTimeout(next, 60);
+    }
   };
 }
 

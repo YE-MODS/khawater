@@ -80,7 +80,7 @@ function route() {
     app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(p.body)}</div>
     <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="ls">🔊 استمع</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
-    listenInit($('#ls'), () => full.title + '\n\n' + full.body, () => full.audio || (DB.vipAudio || {})[p.id] || '');
+    listenInit($('#ls'), () => full.title + '\n\n' + full.body, () => full.audio || (DB.vipAudio || {})[p.id] || (full.locked ? '' : genAudioUrl(p.id, full.title + '\n\n' + full.body)));
     $('#fv').onclick = () => { $('#fv').textContent = toggleFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'; };
     if ($('#im')) $('#im').onclick = () => openShareImage(full, catName(p.categoryId), SET.siteName, { noWatermark: PERMS.noWatermark, noSignature: PERMS.noSignature, subName: PERMS.subName ? subDisplayName(MP) : '' });
     { const ub = $('#upb'); if (ub) ub.onclick = codeDialog; }

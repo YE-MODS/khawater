@@ -256,17 +256,27 @@ function loadAudioMap() {
   if (!AUDIO_P) AUDIO_P = fetch(new URL('audio/index.json', document.baseURI || location.href), { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => { AUDIO_MAP = m && typeof m === 'object' ? m : {}; });
   return AUDIO_P;
 }
+// اختيار الصوت (f نسائي = الافتراضي | m رجالي) محفوظ في الجهاز
+const lsVoice = () => { try { return localStorage.getItem('khawater_voice') === 'm' ? 'm' : 'f'; } catch (e) { return 'f'; } };
 function genAudioUrl(id, text) {
   if (!AUDIO_MAP || !/^[A-Za-z0-9_-]+$/.test(String(id || ''))) return '';
-  return AUDIO_MAP[id] === audioHash(text) ? new URL('audio/' + id + '.mp3', document.baseURI || location.href).href : '';
+  const o = AUDIO_MAP[id], k = lsVoice(), h = audioHash(text);
+  return o && typeof o === 'object' && o[k] === h ? new URL('audio/' + id + '.' + k + '.mp3', document.baseURI || location.href).href : '';
 }
-function listenInit(btn, getText, getAudio) {
+function genAudioBoth(id, text) { const o = AUDIO_MAP && AUDIO_MAP[id], h = audioHash(text); return !!(o && typeof o === 'object' && o.f === h && o.m === h); }
+function listenInit(btn, getText, getAudio, pid) {
   if (!btn) return;
   const note = document.createElement('div'); note.className = 'lsnote'; note.hidden = true; note.setAttribute('role', 'status');
   btn.parentElement.insertAdjacentElement('afterend', note);
   const say = (t) => { note.textContent = t || ''; note.hidden = !t; };
   const reset = () => { btn.textContent = '🔊 استمع'; btn.setAttribute('aria-pressed', 'false'); };
-  btn.setAttribute('aria-pressed', 'false'); loadAudioMap();
+  btn.setAttribute('aria-pressed', 'false');
+  // زرار اختيار الصوت: بيظهر بس لما الصوتين موجودين للخاطرة دي
+  const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'btn'; vb.id = 'lv'; vb.hidden = true;
+  const vlabel = () => { vb.textContent = lsVoice() === 'm' ? '🎙 الصوت: رجالي' : '🎙 الصوت: نسائي'; };
+  vlabel(); btn.insertAdjacentElement('afterend', vb);
+  vb.onclick = () => { try { localStorage.setItem('khawater_voice', lsVoice() === 'm' ? 'f' : 'm'); } catch (e) {} vlabel(); stopListen(); };
+  loadAudioMap().then(() => { try { vb.hidden = !(btn.isConnected && pid && genAudioBoth(pid, getText())); } catch (e) {} });
   btn.onclick = () => {
     if (LSN) { stopListen(); return; }
     say('');

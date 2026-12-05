@@ -105,13 +105,13 @@ async function openShareImage(post, catName, siteName, sub) {
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:30;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px';
   ov.innerHTML = '<div class="actions" style="margin:0" id="shT"></div><img id="shI" alt="" style="max-width:min(100%,460px);height:auto;border-radius:10px;box-shadow:0 6px 30px #000"><div class="actions" style="margin:0"><button class="btn pri" id="shS">مشاركة</button><button class="btn" id="shD">تنزيل الصورة</button><button class="btn" id="shX">إغلاق</button></div>';
   document.body.appendChild(ov);
-  let cv = null, key = 'light', nb = !!sub;
+  let cv = null, key = 'light', nb = false;
   const draw = async (k) => {
+    nb = !!(sub && (window.SITE_SET || {}).subBrand === 'hide');
     key = k; cv = await renderCard(post, catName, siteName, k, nb); $('#shI', ov).src = cv.toDataURL('image/png');
     ov.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('pri', b.dataset.t === k));
   };
-  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('') + `<button class="btn" id="shN">${sub ? '✓ بدون اسم الموقع' : '🔒 بدون اسم الموقع'}</button>`;
-  $('#shN', ov).onclick = () => { if (sub) { nb = !nb; $('#shN', ov).textContent = (nb ? '✓ ' : '') + 'بدون اسم الموقع'; draw(key); } else { ov.remove(); codeDialog(); } };
+  $('#shT', ov).innerHTML = Object.keys(CARD_THEMES).map(k => `<button class="btn" data-t="${k}">${CARD_THEMES[k].name}</button>`).join('');
   ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => draw(b.dataset.t));
   const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
   $('#shX', ov).onclick = () => ov.remove();

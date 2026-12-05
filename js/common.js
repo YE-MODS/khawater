@@ -10,7 +10,7 @@ function coverStyle(c) {
 }
 function coverHtml(c) { const v = coverStyle(c); return v ? `<div class="cover ${v.cls}" style="${v.style}"></div>` : ''; }
 function paragraphs(t) { return String(t).split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join(''); }
-function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+function toast(msg) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), Math.min(9000, Math.max(2200, 1200 + String(msg).length * 55))); }
 // وضع القراءة: فاتح / داكن
 (function () {
   const saved = localStorage.getItem('khawater_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -248,42 +248,51 @@ function speechChunks(t) {
   });
   return out.filter(x => x.trim());
 }
+const NO_AR = 'مفيش صوت عربي على جهازك. نزّله من: إعدادات الموبايل ‹ اللغة والإدخال ‹ تحويل النص إلى كلام ‹ تثبيت بيانات الصوت ‹ العربية. وبعدها جرّب تاني.';
 function listenInit(btn, getText, getAudio) {
   if (!btn) return;
+  const note = document.createElement('div'); note.className = 'lsnote'; note.hidden = true; note.setAttribute('role', 'status');
+  btn.parentElement.insertAdjacentElement('afterend', note);
+  const say = (t) => { note.textContent = t || ''; note.hidden = !t; };
   const reset = () => { btn.textContent = '🔊 استمع'; btn.setAttribute('aria-pressed', 'false'); };
   btn.setAttribute('aria-pressed', 'false');
   btn.onclick = () => {
     if (LSN) { stopListen(); return; }
+    say('');
     const url = getAudio(), me = {};
     const done = () => { if (LSN === me) LSN = null; reset(); };
     if (url) {
       const a = new Audio(url); me.stop = () => { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} done(); }; LSN = me;
       btn.textContent = '⏹ إيقاف'; btn.setAttribute('aria-pressed', 'true');
-      a.onended = done; a.onerror = () => { done(); toast('تعذر تشغيل الملف الصوتي'); };
-      const pr = a.play(); if (pr && pr.catch) pr.catch(() => { done(); toast('تعذر تشغيل الصوت'); });
+      a.onended = done; a.onerror = () => { done(); say('تعذر تشغيل الملف الصوتي.'); };
+      const pr = a.play(); if (pr && pr.catch) pr.catch(() => { done(); say('تعذر تشغيل الصوت.'); });
       return;
     }
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { toast('متصفحك مش بيدعم القراءة بالصوت'); return; }
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') { say('متصفحك مش بيدعم القراءة بالصوت.'); return; }
+    // كل الأصوات العربية المتاحة (ar-*) بالترتيب: مصري، بعدين أي حاجة. لو مفيش ولا واحد نجرب اللغة بس قبل ما نعلن الفشل
     const vs = speechSynthesis.getVoices() || [], ar = vs.filter(v => /^ar([-_]|$)/i.test(v.lang));
-    if (vs.length && !ar.length) { toast('جهازك مفيهوش صوت عربي. نزّل صوت عربي من إعدادات الجهاز (Speech Services by Google) وجرب تاني'); return; }
-    const voice = ar.find(v => /^ar[-_]EG/i.test(v.lang)) || ar.find(v => v.localService) || ar[0] || null;
-    const parts = speechChunks(getText()); let i = 0, started = false;
-    me.stop = () => { try { speechSynthesis.cancel(); } catch (e) {} done(); }; LSN = me;
+    ar.sort((x, y) => (/^ar[-_]EG/i.test(y.lang) ? 1 : 0) - (/^ar[-_]EG/i.test(x.lang) ? 1 : 0) || (y.localService ? 1 : 0) - (x.localService ? 1 : 0));
+    const cands = ar.length ? ar.slice() : [null];
+    const parts = speechChunks(getText()); let i = 0, started = false, ci = 0, wd = null;
+    me.stop = () => { clearTimeout(wd); try { speechSynthesis.cancel(); } catch (e) {} done(); }; LSN = me;
     btn.textContent = '⏹ إيقاف'; btn.setAttribute('aria-pressed', 'true');
-    const fail = (msg) => { if (LSN !== me) return; me.stop(); toast(msg); };
+    const fail = (msg) => { if (LSN !== me) return; me.stop(); say(msg); };
+    const failNoVoice = () => fail(NO_AR);
+    // لو الصوت الحالي فشل قبل ما يبدأ: جرّب اللي بعده
+    const retryOrFail = () => { if (started) { fail('توقفت القراءة.'); return; } try { speechSynthesis.cancel(); } catch (e) {} if (++ci < cands.length) { i = 0; setTimeout(next, 60); } else failNoVoice(); };
     const next = () => {
       if (LSN !== me) return;
-      if (i >= parts.length) { done(); return; }
-      const u = new SpeechSynthesisUtterance(parts[i++]);
-      u.lang = voice ? voice.lang.replace('_', '-') : 'ar-SA'; if (voice) u.voice = voice; u.rate = 0.92;
-      u.onstart = () => { started = true; };
+      if (i >= parts.length) { clearTimeout(wd); done(); return; }
+      const v = cands[ci], u = new SpeechSynthesisUtterance(parts[i++]);
+      u.lang = v ? v.lang.replace('_', '-') : 'ar-SA'; if (v) u.voice = v; u.rate = 0.92;
+      u.onstart = () => { started = true; clearTimeout(wd); };
       u.onend = next;
-      u.onerror = (e) => { if (e.error === 'interrupted' || e.error === 'canceled') return; fail(started ? 'توقفت القراءة' : 'جهازك مفيهوش صوت عربي للقراءة. نزّل صوت عربي من إعدادات الجهاز وجرب تاني'); };
+      u.onerror = (e) => { if (e.error === 'interrupted' || e.error === 'canceled') return; retryOrFail(); };
+      if (!started) { clearTimeout(wd); wd = setTimeout(() => { if (LSN === me && !started) retryOrFail(); }, 4000); }
       speechSynthesis.speak(u);
     };
     try { speechSynthesis.cancel(); } catch (e) {}
     setTimeout(next, 60);
-    setTimeout(() => { if (LSN === me && !started) fail('القراءة مابدأتش. غالبا جهازك مفيهوش صوت عربي، نزّل واحد من إعدادات الجهاز'); }, 5000);
   };
 }
 

@@ -22,6 +22,32 @@ function chips(active) {
 // بوستات مشابهة: ٣ من نفس القسم (الأحدث أولا)، ولو أقل من ٣ نكمل بأحدث بوستات الموقع
 // رابط حقيقي للبوست (بيتحول لـ #/p/ لو الصفحة لسه ما اتولدتش، من 404.html)
 function postUrl(id) { return /^https?:/.test(location.protocol) ? location.origin + location.pathname.replace(/(\/p\/[^/]*\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') + 'p/' + encodeURIComponent(id) + '/' : location.href; }
+// ---------- تنقل نضيف: بيعرض /p/<id>/ في الشريط من غير reload (pushState) ----------
+const CLEAN = /^https?:/.test(location.protocol);
+const BASE = CLEAN ? location.origin + location.pathname.replace(/(\/p\/[^/]*\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') : '';
+function urlFor(hash) {
+  const m = hash.match(/^#\/p\/([^/]+)$/);
+  if (m) return BASE + 'p/' + m[1] + '/';
+  return hash === '#/' || hash === '#' ? BASE : BASE + hash;
+}
+let LAST = '';
+function go(force) { if (!force && LAST === location.href) return; LAST = location.href; route(); }
+function initNav() {
+  if (CLEAN) {
+    // لازم الـ base يكون مطلق، عشان بعد pushState أي مسار نسبي (صور وغيره) يفضل شغال
+    let b = document.querySelector('base'); if (!b) { b = document.createElement('base'); document.head.prepend(b); } b.href = BASE;
+    // رابط قديم #/p/<id>: ننضفه في الشريط من غير reload
+    if (/^#\/p\/[^/]+$/.test(location.hash)) history.replaceState(null, '', urlFor(location.hash));
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a || a.target === '_blank') return;
+      e.preventDefault(); history.pushState(null, '', urlFor(a.getAttribute('href'))); go(true);
+    });
+    addEventListener('popstate', () => go());
+  }
+  addEventListener('hashchange', () => go());
+  go(true);
+}
 function relatedHtml(p) {
   let r = POSTS.filter(x => x.id !== p.id && x.categoryId === p.categoryId).slice(0, 3);
   if (r.length < 3) r = r.concat(POSTS.filter(x => x.id !== p.id && !r.includes(x)).slice(0, 3 - r.length));
@@ -90,5 +116,5 @@ function route() {
     const on = toggleFav(b.dataset.f); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';
     if (location.hash.indexOf('#/fav') === 0) route();
   });
-  addEventListener('hashchange', route); route();
+  initNav();
 })();

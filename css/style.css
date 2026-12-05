@@ -140,7 +140,11 @@ header.top{animation:fade .4s both}
 .stt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 6px;text-align:center;line-height:1.4}
 .stt b{display:block;font-family:var(--f-head);font-size:24px;color:var(--accent)}.stt span{font-family:var(--f-ui);font-size:12px;color:var(--muted)}
 .pre-list{list-style:none;margin:0;padding:6px 0 40px;line-height:2.1}.pre-list a{color:var(--accent);font-family:var(--f-head);font-size:20px}.pre-list small{color:var(--muted);font-family:var(--f-ui);font-size:12px;margin-inline-start:8px}
-.top .tb{display:flex;gap:8px}
+.top .tb{display:flex;gap:8px;align-items:center}
+.send-btn{font-family:var(--f-ui);font-size:13px;line-height:1;white-space:nowrap;background:var(--accent);color:var(--accent-ink);border:0;border-radius:99px;height:42px;padding:0 14px;cursor:pointer;font-weight:500}
+.send-btn:active{transform:scale(.96)}
+@media (max-width:420px){.send-btn{padding:0 11px;font-size:12.5px;height:38px}.top .tb{gap:6px}.top .icon-btn{width:38px;height:38px;font-size:16px}.top .row{gap:6px}.top .brand{font-size:28px;gap:7px}.top .brand-i{width:34px;height:34px}}
+@media (max-width:370px){.send-btn span{display:none}}
 .icon-btn.on{border-color:var(--gold)}
 .btn#ls[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .mailbox{max-width:420px;margin:0 auto 14px}.mailbox label{margin:0 0 6px}

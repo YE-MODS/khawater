@@ -7,6 +7,7 @@ on:
     paths:
       - 'index.html'
       - 'build-pages.mjs'
+      - 'gen-audio.mjs'
 permissions:
   contents: write
 concurrency:
@@ -15,12 +16,18 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: node build-pages.mjs
+      - name: صوت الخواطر (edge-tts)
+        continue-on-error: true
+        run: |
+          pip install edge-tts
+          node gen-audio.mjs
       - name: commit
         run: |
           git config user.name "github-actions[bot]"

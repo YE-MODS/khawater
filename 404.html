@@ -30,5 +30,5 @@ a.b{display:inline-block;font-family:var(--f-ui);font-size:15px;padding:9px 26px
 <p>يمكن الرابط اتغير أو اتمسح. ارجع للرئيسية وكمّل قراءة.</p>
 <a class="b" id="home" href="/khawater/">الرجوع للرئيسية</a>
 </div>
-<script>(function(){var h=location.hostname,a=document.getElementById('home');if(h.slice(-10)!=='github.io'&&h!==''){a.href='/'}})()</script>
+<script>(function(){var m=location.pathname.match(/^(.*\/)p\/([^/]+)\/?$/);if(m){location.replace(m[1]+'#/p/'+m[2]);return}var h=location.hostname,a=document.getElementById('home');if(h.slice(-10)!=='github.io'&&h!==''){a.href='/'}})()</script>
 </body></html>

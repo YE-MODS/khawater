@@ -2,26 +2,61 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>الصفحة مش موجودة | خواطر</title>
-<link rel="icon" type="image/svg+xml" href="/khawater/img/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600&family=Readex+Pro:wght@300;400;500&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f8f2e6;--card:#fffdf8;--ink:#2a2118;--muted:#7a6c5a;--line:#e3d8c2;--accent:#1f5c4d;--accent-ink:#fff;--gold:#b5832f;--f-head:'Amiri','Noto Naskh Arabic',serif;--f-body:'Noto Naskh Arabic','Amiri',Tahoma,serif;--f-ui:'Readex Pro','Noto Naskh Arabic',Tahoma,sans-serif}
-:root[data-theme=dark]{--bg:#12171a;--card:#1b2327;--ink:#efe5d1;--muted:#a39982;--line:#2c373c;--accent:#d6a954;--accent-ink:#1a1408;--gold:#d6a954}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:18px;line-height:1.9;background-image:radial-gradient(circle at 100% 0,rgba(181,131,47,.1),transparent 45%)}
-.box{max-width:420px;width:100%;text-align:center;animation:f .5s both}
-.box svg{border-radius:25px;box-shadow:0 6px 22px rgba(60,40,10,.15)}
-.n{font-family:var(--f-head);font-size:84px;font-weight:700;color:var(--gold);line-height:1.1;margin:14px 0 0}
-h1{font-family:var(--f-head);font-size:32px;margin:0;color:var(--accent)}
-p{color:var(--muted);margin:6px 0 22px}
-.orn{color:var(--gold);letter-spacing:8px;font-size:14px}
-a.b{display:inline-block;font-family:var(--f-ui);font-size:15px;padding:9px 26px;border-radius:99px;background:var(--accent);color:var(--accent-ink);text-decoration:none}
-@keyframes f{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.box{animation:none}}
-</style>
+<title>خواطر</title>
+
+<base id="bs" href="/">
+<script>
+(function(){
+  var p = location.pathname;
+  var m = p.match(/^(.*\/)(?:p\/([^\/]+)|c\/([^\/]+)|(about|latest|top|fav))\/?$/);
+  var bs = document.getElementById('bs');
+  var kh = null;
+  if (m) kh = { base: m[1], route: m[2] ? 'p/' + m[2] : (m[3] ? 'c/' + m[3] : m[4]) };
+  window.__KH = kh;
+  document.documentElement.setAttribute('data-kh', kh ? 'route' : 'nf');
+  if (!kh) document.title = 'الصفحة مش موجودة | خواطر';
+  var host = location.hostname, seg = p.split('/')[1] || '';
+  bs.href = kh ? kh.base : (/github\.io$/.test(host) && seg ? '/' + seg + '/' : '/');
+})();
+</script>
+<meta name="description" content="خواطر وبوستات إسلامية وجمعة وأعياد، كلمات تُقرأ على مهل.">
+<meta property="og:type" content="website"><meta property="og:locale" content="ar_AR">
+<meta property="og:site_name" content="خواطر"><meta property="og:title" content="خواطر">
+<meta property="og:description" content="خواطر وبوستات إسلامية وجمعة وأعياد، كلمات تُقرأ على مهل.">
+<meta property="og:url" content="https://ye-mods.github.io/khawater/">
+<meta property="og:image" content="https://ye-mods.github.io/khawater/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://ye-mods.github.io/khawater/og.png"><meta name="theme-color" content="#1f5c4d">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600&family=Readex+Pro:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600&family=Readex+Pro:wght@300;400;500&display=swap"></noscript><link rel="stylesheet" href="css/style.css">
+
 <script>(function(){var t;try{t=localStorage.getItem('khawater_theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()</script>
+
+<style>
+html:not([data-kh=route]) #splash,html:not([data-kh=route]) #upd,html:not([data-kh=route]) .top,html:not([data-kh=route]) main,html:not([data-kh=route]) footer{display:none!important}
+html[data-kh=route] #nf{display:none!important}
+#nf{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);background-image:radial-gradient(circle at 100% 0,rgba(181,131,47,.1),transparent 45%)}
+#nf .box{max-width:420px;width:100%;text-align:center;animation:kf .5s both}
+#nf .box svg{border-radius:25px;box-shadow:0 6px 22px rgba(60,40,10,.15)}
+#nf .n{font-family:var(--f-head);font-size:84px;font-weight:700;color:var(--gold);line-height:1.1;margin:14px 0 0}
+#nf h1{font-family:var(--f-head);font-size:32px;margin:0;color:var(--accent)}
+#nf p{color:var(--muted);margin:6px 0 22px}
+#nf .orn{color:var(--gold);letter-spacing:8px;font-size:14px}
+#nf a.b{display:inline-block;font-family:var(--f-ui);font-size:15px;padding:9px 26px;border-radius:99px;background:var(--accent);color:var(--accent-ink);text-decoration:none}
+@keyframes kf{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#nf .box{animation:none}}
+</style>
 </head><body>
+<div id="splash" aria-hidden="true"><div class="sp-in"><img class="sp-i" src="img/icon.svg" width="132" height="132" alt=""><img class="sp-w" src="img/logo-dark.svg" width="220" height="73" alt=""></div></div>
+<script>(function(){var s=document.getElementById('splash');try{if(sessionStorage.getItem('khawater_splash')){s.remove();return}sessionStorage.setItem('khawater_splash','1')}catch(e){}var rm=matchMedia('(prefers-reduced-motion:reduce)').matches,d=0;function go(){if(d)return;d=1;s.classList.add('out');setTimeout(function(){s.remove()},rm?100:450)}setTimeout(go,rm?500:1500);s.addEventListener('click',go)})()</script>
+<div id="upd"></div>
+<header class="top"><div class="wrap">
+ <div class="row"><a href="./" class="brand"><img class="brand-i" src="img/icon.svg" width="40" height="40" alt=""><span id="siteName">خواطر</span></a>
+ <span class="tb"><button class="send-btn" id="sendBtn" type="button" aria-label="ابعت خاطرتك"><span aria-hidden="true">✍</span> ابعت خاطرتك</button><button class="icon-btn" id="bellBtn" hidden aria-label="التنبيهات">🔔</button><button class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="تبديل الوضع">☾</button></span></div>
+ <nav class="chips" id="chips"></nav></div></header>
+<main class="wrap" id="app"></main>
+<footer><div id="about"></div><form id="emailForm" class="mailbox" novalidate><label for="emE">اشترك بإيميلك ليوصلك جديد خواطر</label><div class="mrow"><input id="emE" type="email" dir="ltr" inputmode="email" autocomplete="email" placeholder="name@example.com" maxlength="120"><input id="emH" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp"><button class="btn pri" id="emB">اشترك</button></div><div class="mmsg" id="emM" role="status"></div></form><div style="margin-top:8px"><a id="subLink" style="color:var(--gold);cursor:pointer;font-family:var(--f-ui);font-size:13px">تفعيل الاشتراك</a><a id="sendLink" style="color:var(--gold);cursor:pointer;font-family:var(--f-ui);font-size:13px;margin-inline-start:14px">ابعت خاطرتك</a><a id="waLink" hidden target="_blank" rel="noopener" style="color:var(--gold);font-family:var(--f-ui);font-size:13px;margin-inline-start:14px">معندكش كود؟ اطلبه على واتساب</a></div><div id="credit" class="credit" hidden></div><div id="copy" class="copyr" hidden></div></footer>
+
+<div id="nf">
 <div class="box">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="110" height="110"><defs><radialGradient id="gl" cx="50%" cy="46%" r="55%"><stop offset="0" stop-color="#d6a954" stop-opacity=".28"/><stop offset="1" stop-color="#d6a954" stop-opacity="0"/></radialGradient></defs><rect width="1024" height="1024" rx="225.28" fill="#12171a"/><rect width="1024" height="1024" rx="225.28" fill="url(#gl)"/><g transform="translate(684.2 501.6) scale(0.6813)"><path d="M-391 -59Q-485 -3 -521 72Q-558 149 -546 216Q-520 365 -344 399Q-194 429 53 398Q93 393 93 412Q93 426 51 440Q11 453 -29 482Q-69 511 -78 515Q-88 519 -99 521Q-398 557 -515 463Q-609 388 -597 224Q-578 -32 -390 -151Q-482 -165 -539 -136Q-550 -131 -556 -134Q-564 -139 -563 -157Q-560 -272 -433 -275Q-422 -275 -396.5 -272.0Q-371 -269 -331 -262Q-266 -251 -200.0 -250.5Q-134 -250 -67 -261Q-14 -270 -28 -238L-57 -169Q-65 -149 -79 -148Q-269 -132 -391 -59Z" fill="#d6a954"/><path d="M-319.4 -575.4L-286.0 -469.6L-180.1 -436.1L-286.0 -402.7L-319.4 -296.8L-352.8 -402.7L-458.7 -436.1L-352.8 -469.6Z" fill="#f8f2e6"/></g></svg>
 <div class="n">404</div>
@@ -30,5 +65,39 @@ a.b{display:inline-block;font-family:var(--f-ui);font-size:15px;padding:9px 26px
 <p>يمكن الرابط اتغير أو اتمسح. ارجع للرئيسية وكمّل قراءة.</p>
 <a class="b" id="home" href="/khawater/">الرجوع للرئيسية</a>
 </div>
-<script>(function(){var m=location.pathname.match(/^(.*\/)(?:(p|c)\/([^/]+)|(about|latest|top|fav))\/?$/);if(m){location.replace(m[1]+'#/'+(m[2]?m[2]+'/'+m[3]:m[4]));return}var h=location.hostname,a=document.getElementById('home'),seg=location.pathname.split('/')[1]||'';a.href=(/github\.io$/.test(h)&&seg)?'/'+seg+'/':'/'})()</script>
+</div>
+
+<script>
+(function(){
+  var kh = window.__KH;
+  if (!kh) { return; }
+  var home = document.getElementById('home');
+  if (home) home.href = kh.base;
+  var files = ['js/config.js', 'js/db.js', 'js/common.js', 'js/push.js', 'js/app.js'];
+  function fail() {
+    document.documentElement.setAttribute('data-kh', 'nf');
+    var h = document.getElementById('home'); if (h) h.href = kh.base;
+  }
+  (function next(i) {
+    if (i >= files.length) return;
+    var s = document.createElement('script');
+    s.src = kh.base + files[i];
+    s.async = false;
+    s.onload = function () { next(i + 1); };
+    s.onerror = fail;
+    document.body.appendChild(s);
+  })(0);
+  if (kh.route.indexOf('p/') === 0) {
+    var app = document.getElementById('app');
+    var obs = new MutationObserver(function () {
+      if (!app.querySelector('.empty')) return;
+      obs.disconnect();
+      document.documentElement.setAttribute('data-kh', 'nf');
+      document.title = 'الصفحة مش موجودة | خواطر';
+      window.scrollTo(0, 0);
+    });
+    obs.observe(app, { childList: true, subtree: true });
+  }
+})();
+</script>
 </body></html>

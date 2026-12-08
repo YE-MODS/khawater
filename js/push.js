@@ -1,4 +1,5 @@
 // تنبيهات المتابعين (Web Push عن طريق Firebase Cloud Messaging). مفيش سيرفر: الإرسال بيتم من GitHub Actions.
+// نسخة تشخيص مؤقتة: بتعرض اسم الخطأ ورسالته ورقم الخطوة في نفس السطر الأحمر.
 (function () {
   const btn = document.getElementById('bellBtn'); if (!btn) return;
   const cfg = window.FIREBASE_CONFIG || {}, vapid = window.FIREBASE_VAPID || '';
@@ -44,6 +45,33 @@
   const act = (ov, label, fn, pri) => { const b = document.createElement('button'); b.className = 'btn' + (pri ? ' pri' : ''); b.textContent = label; b.onclick = () => fn(b); ov.querySelector('#pa').appendChild(b); return b; };
   const close = (ov) => act(ov, 'إغلاق', () => ov.remove());
 
+  // ===== تشخيص: بنسجل كل خطوة وبنعرض اللي فشل بالاسم والرسالة =====
+  const diag = () => {
+    const t = [];
+    t.push('الخطوة: ' + (window.__ps || '؟'));
+    t.push('الخطأ: ' + (window.__pe || 'مفيش'));
+    t.push('الرابط: ' + location.href);
+    t.push('المتصفح: ' + navigator.userAgent);
+    t.push('iOS: ' + IOS + ' | standalone: ' + STANDALONE + ' | supported: ' + SUPPORTED);
+    t.push('الإذن: ' + (('Notification' in window) ? Notification.permission : 'مفيش Notification'));
+    t.push('vapid طوله: ' + vapid.length + ' | senderId: ' + cfg.messagingSenderId);
+    t.push('SW: ' + SW);
+    return t.join('\n');
+  };
+  const showErr = (ov, msg) => {
+    const er = ov.querySelector('#pe'); if (!er) return;
+    er.style.whiteSpace = 'pre-wrap'; er.style.direction = 'ltr'; er.style.textAlign = 'left';
+    er.textContent = msg;
+    let d = ov.querySelector('#pdbg');
+    if (!d) { d = document.createElement('pre'); d.id = 'pdbg'; d.style.cssText = 'direction:ltr;text-align:left;white-space:pre-wrap;font-size:11px;line-height:1.5;max-height:38vh;overflow:auto;background:#0002;padding:8px;border-radius:8px;margin-top:8px'; ov.querySelector('.login').appendChild(d); }
+    d.textContent = diag();
+  };
+  const copyDiag = async () => {
+    const txt = diag();
+    try { await navigator.clipboard.writeText(txt); toast('اتنسخ التشخيص'); return; } catch (e) {}
+    try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('اتنسخ التشخيص'); } catch (e) { toast('انسخ النص من تحت بإيدك'); }
+  };
+
   btn.onclick = () => {
     if (DB.DEMO) { const ov = dlg('<p>التنبيهات بتشتغل على الموقع الحقيقي بس، مش في الوضع التجريبي.</p>'); close(ov); return; }
     if (!SUPPORTED) {
@@ -63,10 +91,28 @@
     loadMsg().catch(() => {});
     act(ov, 'فعّل التنبيهات', async (b) => {
       const er = ov.querySelector('#pe'); er.textContent = ''; b.disabled = true;
+      window.__ps = 'بدء'; window.__pe = '';
       let perm; try { perm = await Notification.requestPermission(); } catch (e) { perm = 'default'; }
+      window.__ps = 'الإذن';
       if (perm !== 'granted') { er.textContent = perm === 'denied' ? 'اتمنع الإذن. فعّله من إعدادات الموقع في المتصفح.' : 'ما اخترتش السماح، فمفيش تنبيهات.'; b.disabled = false; paint(); return; }
-      try { const { token } = await getToken(); if (!token) throw new Error('no token'); await DB.savePushToken(token); try { localStorage.setItem(K, token); } catch (e) {} paint(); ov.remove(); toast('اتفعلت التنبيهات'); }
-      catch (e) { er.textContent = 'تعذر التفعيل دلوقتي. جرب بعد شوية.'; b.disabled = false; }
+      try {
+        window.__ps = 'تحميل مكتبة فايربيز'; await loadMsg();
+        window.__ps = 'فحص دعم المتصفح'; const sup = await firebase.messaging.isSupported(); if (!sup) throw new Error('isSupported() returned false');
+        window.__ps = 'تسجيل الـ service worker'; const reg = await navigator.serviceWorker.register(SW, { scope: root });
+        window.__ps = 'انتظار تفعيل الـ worker'; await navigator.serviceWorker.ready;
+        window.__ps = 'قراءة حالة الـ worker'; const actv = reg.active || reg.installing || reg.waiting;
+        window.__ps = 'getToken'; const m = firebase.messaging();
+        const token = await m.getToken({ vapidKey: vapid, serviceWorkerRegistration: reg });
+        if (!token) throw new Error('getToken returned empty');
+        window.__ps = 'حفظ التوكن'; await DB.savePushToken(token);
+        window.__ps = 'تم';
+        try { localStorage.setItem(K, token); } catch (e) {} paint(); ov.remove(); toast('اتفعلت التنبيهات');
+      } catch (e) {
+        window.__pe = (e && (e.name || 'Error')) + ': ' + (e && (e.message || e.code || String(e)));
+        showErr(ov, 'تعذر التفعيل دلوقتي — ' + window.__ps + '\n' + window.__pe);
+        act(ov, 'انسخ التشخيص', copyDiag, 1);
+        b.disabled = false;
+      }
     }, 1);
     close(ov);
   };

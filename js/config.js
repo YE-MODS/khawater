@@ -16,4 +16,4 @@ window.FIREBASE_CONFIG = {
 
 // مفتاح الويب بوش (VAPID) من Firebase > Project settings > Cloud Messaging >
 // Web Push certificates. من غيره زرار التنبيهات بيفضل مخفي ومفيش توكنات بتتسجل.
-window.FIREBASE_VAPID = "BForPTfJbv6Pg2HF25j7RvsC47NY3SlulyUxJ0PQGEdy0kHtkGVGG_lUP9H7n8bR4I1il9DGbr3G2GNIRLste4";
+window.FIREBASE_VAPID = "BForPTfJbv6Pg2HF25j7RvsC47NY3SlulyUxJ0PQGEdy0kHtkGVGG_lUP9H7n8bR4I1il9DGbr3Gd2GNIRLste4";

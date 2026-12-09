@@ -1,5 +1,11 @@
-// بيبعت إشعارات المتابعين للخواطر اللي الأدمن ضغط عليها "بلّغ". بيشتغل من GitHub Actions (push.yml) من غير سيرفر.
-// محتاج Secret اسمه FIREBASE_SERVICE_ACCOUNT (محتوى ملف المفتاح من فايربيز). من غيره بيخرج بهدوء من غير ما يعمل حاجة.
+// بيبعت إشعارات الخواطر الجديدة للمتابعين: متابعين الويب (pushTokens) وأجهزة التطبيق (appTokens).
+// بيشتغل من GitHub Actions من غير سيرفر ومن غير Cloud Functions.
+// محتاج Secret اسمه FIREBASE_SERVICE_ACCOUNT (محتوى ملف المفتاح من فايربيز). من غيره بيخرج بهدوء.
+//
+// أوضاع التشغيل:
+//   عادي (cron): بيقرا pushQueue ويبعت لكل المتابعين.
+//   اختبار: لو TEST_TOKEN موجود، بيبعت رسالة واحدة للتوكن ده وبس، ومش بيلمس الدور.
+//   تلقائي: لو AUTO_NEW=1، بيضيف للدور أي بوست جديد اتعمل في آخر AUTO_WINDOW_MINUTES دقيقة.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
@@ -14,6 +20,7 @@ const SITE = (process.env.SITE_URL || (index.match(/property="og:url" content="(
 const DB = (process.env.DB_URL || (read('js/config.js').match(/databaseURL:\s*"([^"]+)"/) || [])[1] || '').replace(/\/$/, '');
 const OAUTH = process.env.OAUTH_URL || SA.token_uri || 'https://oauth2.googleapis.com/token';
 const FCM = (process.env.FCM_BASE || 'https://fcm.googleapis.com') + `/v1/projects/${SA.project_id}/messages:send`;
+const CHANNEL = (process.env.CHANNEL_ID || 'khawater').trim();
 if (!SITE || !DB) { console.error('مش لاقي رابط الموقع أو قاعدة البيانات'); process.exit(1); }
 
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -37,35 +44,77 @@ const deriveTitle = (body, max = 60) => { const line = String(body == null ? '' 
 const shownBody = (title, body) => { const b = String(body == null ? '' : body), lines = b.split('\n'), i = lines.findIndex((x) => x.trim()); if (i < 0) return b; const clean = lines[i].trim().replace(/^[\s"'«»“”\-–—•*#>✦✿❁]+/, '').replace(/\s+/g, ' ').trim(); if (clean.length > 60 || String(title == null ? '' : title).trim() !== clean) return b; const rest = lines.slice(i + 1).join('\n').replace(/^\s+/, ''); return rest.trim() ? rest : b; };
 const clip = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
-const queue = (await db('GET', 'pushQueue')) || {};
-const ids = Object.keys(queue).filter((id) => /^[A-Za-z0-9_-]{1,60}$/.test(id));
-if (!ids.length) { console.log('مفيش إشعارات في الدور.'); process.exit(0); }
-const tokens = Object.keys((await db('GET', 'pushTokens')) || {});
-console.log(`في الدور: ${ids.length} خاطرة، المتابعين: ${tokens.length}`);
-let failed = false;
-
-async function sendOne(token, data) {
-  const r = await fetch(FCM, { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ message: { token, data, webpush: { headers: { TTL: '86400', Urgency: 'high' } } } }) });
+async function sendMessage(message) {
+  const r = await fetch(FCM, { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
   if (r.ok) return 'ok';
   const t = await r.text(); let st = ''; try { st = JSON.parse(t).error.status || ''; } catch (e) {}
   if (r.status === 404 || st === 'NOT_FOUND' || st === 'UNREGISTERED' || (r.status === 400 && /registration token|not a valid FCM/i.test(t))) return 'dead';
   return 'err:' + r.status + ' ' + st;
 }
 
+// رسالة الويب: data بس، والـ service worker هو اللي بيعرض الإشعار
+const webMessage = (token, data) => ({ token, data, webpush: { headers: { TTL: '86400', Urgency: 'high' } } });
+
+// رسالة التطبيق: notification + data، والأندرويد بيعرضها على قناة khawater
+const appMessage = (token, id, title, body) => ({
+  token,
+  notification: { title, body },
+  data: { title, body, postId: String(id), url: `${SITE}p/${id}/`, type: 'post' },
+  android: { priority: 'high', notification: { channel_id: CHANNEL, sound: 'default', default_vibrate_timings: true } }
+});
+
+// ===== وضع الاختبار: رسالة واحدة لتوكن واحد وبس =====
+const TEST = (process.env.TEST_TOKEN || '').trim();
+if (TEST) {
+  const title = (process.env.TEST_TITLE || 'اختبار إشعار').trim();
+  const body = (process.env.TEST_BODY || 'لو الإشعار ده ظهر على جهازك يبقى الإرسال شغال.').trim();
+  const res = await sendMessage(appMessage(TEST, 'test', title, body));
+  console.log('نتيجة الاختبار:', res);
+  process.exit(res === 'ok' ? 0 : 1);
+}
+
+// ===== وضع النشر التلقائي (اختياري) =====
+if (String(process.env.AUTO_NEW || '') === '1') {
+  const win = Number(process.env.AUTO_WINDOW_MINUTES || 90) * 60000;
+  const posts = (await db('GET', 'posts')) || {};
+  const sent = (await db('GET', 'pushSent')) || {};
+  const queued = (await db('GET', 'pushQueue')) || {};
+  const fresh = Object.keys(posts).filter((id) => Number(posts[id] && posts[id].createdAt) > Date.now() - win && !sent[id] && !queued[id]);
+  for (const id of fresh) { await db('PUT', 'pushQueue/' + id, Date.now()); console.log('اتضاف تلقائي للدور:', id); }
+}
+
+// ===== الوضع العادي: الدور =====
+const queue = (await db('GET', 'pushQueue')) || {};
+const ids = Object.keys(queue).filter((id) => /^[A-Za-z0-9_-]{1,60}$/.test(id));
+if (!ids.length) { console.log('مفيش إشعارات في الدور.'); process.exit(0); }
+
+const webTokens = Object.keys((await db('GET', 'pushTokens')) || {});
+const appTokens = Object.keys((await db('GET', 'appTokens')) || {});
+console.log(`في الدور: ${ids.length} خاطرة، متابعين الويب: ${webTokens.length}، أجهزة التطبيق: ${appTokens.length}`);
+let failed = false;
+
 for (const id of ids) {
   const age = Date.now() - Number(queue[id] || 0);
   const p = await db('GET', 'posts/' + id);
   if (!p || typeof p.title !== 'string') { console.log('البوست مش موجود، بشيله من الدور:', id); await db('DELETE', 'pushQueue/' + id); continue; }
   if (age > 3 * 86400000) { console.log('الطلب قديم (أكتر من ٣ أيام)، بشيله من الدور:', id); await db('DELETE', 'pushQueue/' + id); continue; }
-  const data = { title: clip(String(p.title).trim() || deriveTitle(p.body) || 'خاطرة', 90), body: p.locked ? 'خاطرة جديدة في قسم حصري للمشتركين' : clip(shownBody(String(p.title).trim() || deriveTitle(p.body), p.body), 110), url: `${SITE}p/${id}/`, icon: SITE + 'img/icon-192.png', tag: 'post-' + id };
+  const title = clip(String(p.title).trim() || deriveTitle(p.body) || 'خاطرة', 90);
+  const body = p.locked ? 'خاطرة جديدة في قسم حصري للمشتركين' : clip(shownBody(String(p.title).trim() || deriveTitle(p.body), p.body), 110);
+  const data = { title, body, url: `${SITE}p/${id}/`, icon: SITE + 'img/icon-192.png', tag: 'post-' + id };
+
+  const jobs = [];
+  for (const t of webTokens) jobs.push(['web', t, webMessage(t, data)]);
+  for (const t of appTokens) jobs.push(['app', t, appMessage(t, id, title, body)]);
+
   let ok = 0, dead = [], errs = [];
-  for (let i = 0; i < tokens.length; i += 10) {
-    const res = await Promise.all(tokens.slice(i, i + 10).map((t) => sendOne(t, data).catch((e) => 'err:' + e.message)));
-    res.forEach((x, k) => { const t = tokens[i + k]; if (x === 'ok') ok++; else if (x === 'dead') dead.push(t); else errs.push(x); });
+  for (let i = 0; i < jobs.length; i += 10) {
+    const slice = jobs.slice(i, i + 10);
+    const res = await Promise.all(slice.map((j) => sendMessage(j[2]).catch((e) => 'err:' + e.message)));
+    res.forEach((x, k) => { const [kind, t] = slice[k]; if (x === 'ok') ok++; else if (x === 'dead') dead.push([kind, t]); else errs.push(x); });
   }
-  for (const t of dead) { try { await db('DELETE', 'pushTokens/' + t); } catch (e) {} }
+  for (const [kind, t] of dead) { try { await db('DELETE', (kind === 'app' ? 'appTokens/' : 'pushTokens/') + t); } catch (e) {} }
   console.log(`${id}: وصل ${ok}، توكن ميت اتشال ${dead.length}، أخطاء ${errs.length}${errs[0] ? ' (' + errs[0] + ')' : ''}`);
-  if (tokens.length && ok === 0 && errs.length) { failed = true; console.error('ما وصلش ولا إشعار بسبب خطأ، الطلب فاضل في الدور وهيتعاد.'); continue; }
+  if (jobs.length && ok === 0 && errs.length) { failed = true; console.error('ما وصلش ولا إشعار بسبب خطأ، الطلب فاضل في الدور وهيتعاد.'); continue; }
   await db('PUT', 'pushSent/' + id, { at: Date.now(), ok, dead: dead.length, err: errs.length });
   await db('DELETE', 'pushQueue/' + id);
 }

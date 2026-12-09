@@ -1,8 +1,21 @@
 name: push-send
 on:
   workflow_dispatch:
+    inputs:
+      token:
+        description: 'توكن جهاز للاختبار (سيبه فاضي لو عايز الإرسال العادي من الدور)'
+        required: false
+        default: ''
+      title:
+        description: 'عنوان إشعار الاختبار'
+        required: false
+        default: 'اختبار إشعار'
+      body:
+        description: 'نص إشعار الاختبار'
+        required: false
+        default: 'لو الإشعار ده ظهر على جهازك يبقى الإرسال شغال.'
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -19,3 +32,7 @@ jobs:
       - run: node push-send.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST_TOKEN: ${{ inputs.token }}
+          TEST_TITLE: ${{ inputs.title }}
+          TEST_BODY: ${{ inputs.body }}
+          AUTO_NEW: '0'

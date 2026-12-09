@@ -36,3 +36,4 @@ jobs:
           TEST_TITLE: ${{ inputs.title }}
           TEST_BODY: ${{ inputs.body }}
           AUTO_NEW: '0'
+

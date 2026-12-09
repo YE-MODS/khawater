@@ -27,7 +27,7 @@ function show() {
 }
 function vPosts() {
   const all = [...PUB.map(p => ({ ...p, pub: 1 })), ...DRF.map(p => ({ ...p, pub: 0 }))].sort((a, b) => b.createdAt - a.createdAt);
-  $('#pane').innerHTML = `<div class="actions" style="margin:10px 0 0"><button class="btn sm" id="smap">تحميل sitemap.xml</button><span class="ui" style="font-size:13px;color:var(--muted);align-self:center">متابعين التنبيهات: <bdi>${PCOUNT == null ? '؟' : nAr(PCOUNT)}</bdi></span></div><div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span>${p.locked ? '<span class="badge">🔒 حصري</span>' : ''}</b><span class="m">${esc(cname(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' | <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
+  $('#pane').innerHTML = `<div class="actions" style="margin:10px 0 0"><button class="btn sm" id="smap">تحميل sitemap.xml</button>${PCOUNT == null ? '' : `<span class="ui" style="font-size:13px;color:var(--muted);align-self:center">متابعين التنبيهات: <bdi>${nAr(PCOUNT)}</bdi></span>`}</div><div class="list">${all.map(p => `<div class="item"><div class="l"><b>${esc(p.title)}<span class="badge ${p.pub ? 'pub' : ''}">${p.pub ? 'منشور' : 'مسودة'}</span>${p.locked ? '<span class="badge">🔒 حصري</span>' : ''}</b><span class="m">${esc(cname(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi>${p.pub ? ' | <bdi>' + nAr(VIEWS[p.id]) + ' مشاهدة</bdi>' : ''}</span></div>
   <div class="row2" style="flex:none"><button class="btn sm" data-e="${esc(p.id)}">تعديل</button>${p.pub ? `<button class="btn sm" data-n="${esc(p.id)}" title="ابعت إشعار للمتابعين">${SENT[p.id] ? '🔔 اتبلّغ' : '🔔 بلّغ'}</button>` : ''}${p.pub && VIEWS[p.id] ? `<button class="btn sm" data-z="${esc(p.id)}" title="تصفير المشاهدات">تصفير</button>` : ''}<button class="btn sm dng" data-d="${esc(p.id)}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد منشورات.</div>'}</div>`;
   $('#smap').onclick = () => {
     const base = location.origin + location.pathname.replace(/[^/]*$/, ''), d = ms => new Date(ms).toISOString().slice(0, 10);
@@ -40,8 +40,8 @@ function vPosts() {
   $('#pane').querySelectorAll('[data-z]').forEach(b => b.onclick = async () => { if (!confirm('تصفير عداد المشاهدات لهذا المنشور؟')) return; try { await DB.resetViews(b.dataset.z); delete VIEWS[b.dataset.z]; show(); toast('تم التصفير'); } catch (e) { toast('تعذر التصفير'); } });
   $('#pane').querySelectorAll('[data-n]').forEach(b => b.onclick = async () => {
     const id = b.dataset.n, p = PUB.find(x => x.id === id); if (!p) return;
-    if (!PCOUNT) { alert('مفيش متابعين مسجلين لسه (أو التنبيهات لسه مش متفعلة في الموقع).'); return; }
-    if (!confirm((SENT[id] ? 'المنشور ده اتبلّغ عنه قبل كده. ' : '') + 'هيتبعت إشعار "' + p.title + '" لـ ' + nAr(PCOUNT) + ' متابع خلال حوالي ١٠ إلى ٢٠ دقيقة. تمام؟')) return;
+    const who = PCOUNT ? 'لـ ' + nAr(PCOUNT) + ' متابع' : 'لكل المتابعين المسجلين (الموقع والتطبيق)';
+    if (!confirm((SENT[id] ? 'المنشور ده اتبلّغ عنه قبل كده. ' : '') + 'هيتبعت إشعار "' + p.title + '" ' + who + ' خلال حوالي ١٠ إلى ٢٠ دقيقة. تمام؟')) return;
     try { await DB.queuePush(id); toast('اتحط في الدور. الإشعار هيتبعت خلال دقايق'); } catch (e) { toast('تعذر: ' + e.message); }
   });
   $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (!confirm('حذف المنشور نهائياً؟')) return; await DB.deletePost(b.dataset.d); await load(); show(); toast('تم الحذف'); });

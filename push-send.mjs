@@ -55,12 +55,12 @@ async function sendMessage(message) {
 // رسالة الويب: data بس، والـ service worker هو اللي بيعرض الإشعار
 const webMessage = (token, data) => ({ token, data, webpush: { headers: { TTL: '86400', Urgency: 'high' } } });
 
-// رسالة التطبيق: notification + data، والأندرويد بيعرضها على قناة khawater
+// رسالة التطبيق: data بس. كده onMessageReceived بتتنادى في كل الحالات،
+// والتطبيق نفسه هو اللي يعرض الإشعار على قناة khawater. الأولوية عالية عشان تصحّي التطبيق وهو مقفول.
 const appMessage = (token, id, title, body) => ({
   token,
-  notification: { title, body },
   data: { title, body, postId: String(id), url: `${SITE}p/${id}/`, type: 'post' },
-  android: { priority: 'high', notification: { channel_id: CHANNEL, sound: 'default', default_vibrate_timings: true } }
+  android: { priority: 'high' }
 });
 
 // ===== وضع الاختبار: رسالة واحدة لتوكن واحد وبس =====

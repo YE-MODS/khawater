@@ -1,0 +1,206 @@
+/* ==========================================================
+   خواطر — Material 3 polish layer
+   نفس الهوية والترتيب. الشكل والتفاعل بس.
+   ========================================================== */
+:root{
+  /* M3 elevation */
+  --m3-e1:0 1px 2px rgba(31,60,50,.07), 0 1px 3px 1px rgba(31,60,50,.05);
+  --m3-e2:0 1px 2px rgba(31,60,50,.08), 0 2px 6px 2px rgba(31,60,50,.06);
+  --m3-e3:0 1px 3px rgba(31,60,50,.08), 0 4px 8px 3px rgba(31,60,50,.07);
+  /* M3 surface containers (مشتقة من الكريمي الحالي) */
+  --m3-surf:#f8f2e6;
+  --m3-surf-low:#fbf6ec;
+  --m3-surf-c:#fffdf8;
+  --m3-surf-high:#f3ebda;
+  --m3-outline:#e2d6bf;
+  --m3-outline-var:#d9cbaf;
+  /* M3 motion */
+  --m3-motion:cubic-bezier(.2,0,0,1);
+  --m3-emph:cubic-bezier(.2,0,0,1);
+  --m3-d1:110ms; --m3-d2:200ms; --m3-d3:320ms;
+}
+
+/* ---------- تايبوجرافي ---------- */
+body{
+  font-size:17px; line-height:1.85; letter-spacing:0;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+.brand{font-size:30px; letter-spacing:-.3px}
+.brand small{letter-spacing:.2px}
+.hero{padding:26px 0 6px}
+.hero h1{font-size:clamp(28px,5.4vw,46px); line-height:1.42; letter-spacing:-.4px}
+.hero p{font-size:15.5px; letter-spacing:0}
+.orn{font-size:11px; letter-spacing:8px; opacity:.85}
+.card h3{font-size:22px; line-height:1.4; letter-spacing:-.2px}
+.card p{font-size:15.5px; line-height:1.8; -webkit-line-clamp:3}
+.tag{font-size:11.5px; font-weight:600; letter-spacing:.35px; text-transform:none}
+.meta{font-size:11.5px; letter-spacing:.1px; font-variant-numeric:tabular-nums}
+.post h1{letter-spacing:-.4px; line-height:1.5}
+.post .body{line-height:2.05}
+.rel h2{letter-spacing:-.3px}
+
+/* ---------- الشيبس (M3 filter chips) ---------- */
+.chips#chips, .chips{
+  display:flex; flex-wrap:nowrap; align-items:center;
+  gap:6px; padding:9px 0 11px;
+  margin-inline:-18px; padding-inline:18px;
+  overflow-x:auto; overflow-y:hidden;
+  scroll-snap-type:x proximity;
+  scroll-padding-inline:18px;
+  scroll-behavior:smooth;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none; -ms-overflow-style:none;
+  -webkit-mask-image:none; mask-image:none;
+  transition:mask-image .2s linear;
+}
+.chips::-webkit-scrollbar{display:none; width:0; height:0}
+.chips > .chip{flex:0 0 auto; scroll-snap-align:start}
+/* تدرّج على الجنب اللي فيه محتوى مخفي بس */
+#chips.chips.f-left{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 60px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 60px),transparent)}
+#chips.chips.f-right{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 60px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 60px),transparent)}
+#chips.chips.f-left.f-right{-webkit-mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent)}
+.chip{
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  height:32px; padding:0 11px; box-sizing:border-box;
+  font-size:12.5px; font-weight:500; line-height:1; border-radius:8px;
+  border-color:var(--m3-outline);
+  background:var(--m3-surf-c);
+  transition:background var(--m3-d2) var(--m3-motion), border-color var(--m3-d2) var(--m3-motion),
+             box-shadow var(--m3-d2) var(--m3-motion), transform var(--m3-d1) var(--m3-motion);
+}
+.chip .cn{
+  display:inline-grid; place-items:center; vertical-align:middle;
+  margin-inline-start:6px; min-width:18px; height:18px; padding:0 4px;
+  border-radius:9px; font-size:10.5px; line-height:1; font-weight:600;
+  background:var(--m3-surf-high); color:var(--muted);
+}
+.chip.on{
+  background:var(--accent); border-color:var(--accent); color:var(--accent-ink);
+  box-shadow:var(--m3-e1);
+}
+.chip.on .cn{background:rgba(255,255,255,.22); color:inherit}
+
+/* الصف الثابت فوق: الكل/أحدث/الأكثر قراءة/المفضلة/من نحن — صف واحد بدون wrap */
+.f-row{
+  display:flex; flex-wrap:nowrap; align-items:center; gap:4px;
+  padding:9px 0 2px; overflow:hidden; position:relative; z-index:2;
+}
+.f-row .chip{flex:0 0 auto; min-width:0; white-space:nowrap; font-size:12px; padding:0 7px}
+/* شريط الأقسام تحته: بيتسحب أفقيًا */
+#chips.chips{padding-top:2px}
+@media (max-width:359px){
+  .f-row{gap:3px}
+  .f-row .chip{font-size:11px; padding:0 5px}
+}
+
+/* ---------- الهيدر (M3 top app bar) ---------- */
+header.top{
+  border-bottom-color:var(--m3-outline);
+  background:color-mix(in srgb,var(--m3-surf) 86%,transparent);
+  backdrop-filter:saturate(1.2) blur(10px);
+}
+.top .row{padding:9px 0}
+.brand-i{border-radius:12px}
+.icon-btn{
+  width:40px; height:40px; border-radius:50%;
+  border-color:transparent; background:var(--m3-surf-high);
+  transition:background var(--m3-d2) var(--m3-motion), box-shadow var(--m3-d2) var(--m3-motion), transform var(--m3-d1) var(--m3-motion);
+}
+.send-btn{
+  height:40px; padding:0 16px; border-radius:20px;
+  font-size:13px; font-weight:600; letter-spacing:.1px;
+  box-shadow:var(--m3-e1);
+  transition:box-shadow var(--m3-d2) var(--m3-motion), transform var(--m3-d1) var(--m3-motion);
+}
+@media (max-width:420px){
+  .send-btn{height:38px; padding:0 13px; border-radius:19px; font-size:12.5px}
+  .top .icon-btn{width:38px; height:38px}
+}
+
+/* ---------- الكروت (M3 elevated cards) ---------- */
+.grid{gap:16px; padding:14px 0 46px}
+.card{
+  border-radius:16px; border-color:var(--m3-outline);
+  background:var(--m3-surf-c);
+  box-shadow:var(--m3-e1);
+  transition:box-shadow var(--m3-d2) var(--m3-motion), transform var(--m3-d2) var(--m3-motion),
+             border-color var(--m3-d2) var(--m3-motion);
+  animation:m3-in var(--m3-d3) var(--m3-emph) both;
+}
+.card .in{padding:15px 18px 18px; gap:7px}
+.cover{box-shadow:inset 0 -1px 0 rgba(60,40,10,.05)}
+.fav{
+  width:36px; height:36px; border-radius:50%;
+  border-color:var(--m3-outline); background:color-mix(in srgb,var(--m3-surf-c) 92%,transparent);
+  backdrop-filter:blur(6px); box-shadow:var(--m3-e1);
+  transition:transform var(--m3-d1) var(--m3-motion), background var(--m3-d2) var(--m3-motion);
+}
+.fav:active{transform:scale(.92)}
+
+/* ---------- الأزرار (M3 filled / outlined) ---------- */
+.btn{
+  height:40px; padding:0 20px; border-radius:20px;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:13.5px; font-weight:600; letter-spacing:.1px;
+  border-color:var(--m3-outline-var);
+  transition:box-shadow var(--m3-d2) var(--m3-motion), transform var(--m3-d1) var(--m3-motion),
+             background var(--m3-d2) var(--m3-motion);
+}
+.btn.pri{box-shadow:var(--m3-e1); border-color:var(--accent)}
+.btn:active{transform:scale(.97)}
+
+/* ---------- state layers ---------- */
+.chip,.icon-btn,.send-btn,.btn{position:relative; overflow:hidden; -webkit-tap-highlight-color:transparent}
+.fav{overflow:hidden; -webkit-tap-highlight-color:transparent}
+.chip::after,.icon-btn::after,.send-btn::after,.btn::after,.fav::after{
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  background:currentColor; opacity:0; pointer-events:none;
+  transition:opacity var(--m3-d1) var(--m3-motion);
+}
+@media (hover:hover){
+  .chip:hover::after,.icon-btn:hover::after,.send-btn:hover::after,.btn:hover::after,.fav:hover::after{opacity:.08}
+  .chip:hover{box-shadow:var(--m3-e1)}
+  .send-btn:hover,.btn.pri:hover{box-shadow:var(--m3-e2)}
+  .card:hover{box-shadow:var(--m3-e2); transform:translateY(-2px)}
+  .icon-btn:hover{box-shadow:var(--m3-e1)}
+}
+.chip:active::after,.icon-btn:active::after,.send-btn:active::after,.btn:active::after,.fav:active::after{opacity:.12}
+@media (hover:none){
+  .card:active{transform:scale(.994); box-shadow:var(--m3-e1)}
+}
+
+/* ---------- حركة الدخول ---------- */
+@keyframes m3-in{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+.grid .card:nth-child(2){animation-delay:40ms}
+.grid .card:nth-child(3){animation-delay:80ms}
+.grid .card:nth-child(4){animation-delay:120ms}
+.grid .card:nth-child(n+5){animation-delay:160ms}
+#app > *{animation:m3-in var(--m3-d3) var(--m3-emph) both}
+
+/* ---------- elevation على السكرول ---------- */
+@supports (animation-timeline:scroll()){
+  header.top{animation:m3-bar linear both; animation-timeline:scroll(root); animation-range:0 72px}
+  @keyframes m3-bar{
+    to{box-shadow:var(--m3-e1); border-bottom-color:transparent;
+       background:color-mix(in srgb,var(--m3-surf) 94%,transparent)}
+  }
+}
+
+/* ---------- أداء الموبايل ---------- */
+.card p{text-wrap:pretty}
+
+/* ---------- احترام تقليل الحركة ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
+}
+
+/* ---------- الوضع الليلي ---------- */
+:root[data-theme=dark]{
+  --m3-surf:#12171a; --m3-surf-low:#151b1e; --m3-surf-c:#1b2327; --m3-surf-high:#232c30;
+  --m3-outline:#2c373c; --m3-outline-var:#3a474d;
+  --m3-e1:0 1px 2px rgba(0,0,0,.40), 0 1px 3px 1px rgba(0,0,0,.28);
+  --m3-e2:0 1px 2px rgba(0,0,0,.40), 0 2px 6px 2px rgba(0,0,0,.30);
+  --m3-e3:0 1px 3px rgba(0,0,0,.40), 0 4px 8px 3px rgba(0,0,0,.32);
+}
+:root[data-theme=dark] .cover{box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}

@@ -106,5 +106,9 @@ emit('latest', { title: `أحدث البوستات | ${siteName}`, desc: `أحد
 emit('top', { title: `الأكثر قراءة | ${siteName}`, desc: `الأكثر قراءة في ${siteName}`, noindex: true, pre: hero('الأكثر قراءة') });
 emit('fav', { title: `المفضلة | ${siteName}`, desc: `بوستاتك المفضلة في ${siteName}`, noindex: true, pre: hero('المفضلة') });
 
+// من المستخدمين: الخواطر اللي جت من القراء واتوافقت عليها (اسم صاحبها محفوظ في author)
+const fromUsers = unlocked.filter((p) => String(p.author || '').trim());
+emit('users', { title: `من المستخدمين | ${siteName}`, desc: `خواطر وصلت من قراء ${siteName}`, noindex: true, pre: hero('من المستخدمين') + links(fromUsers) });
+
 fs.writeFileSync(gen('sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n');
-console.log(`تم: ${list.length} بوست، ${catList.length} قسم، + about/latest/top/fav، و ${urls.length} رابط في sitemap.xml`);
+console.log(`تم: ${list.length} بوست، ${catList.length} قسم، + about/latest/top/fav/users، و ${urls.length} رابط في sitemap.xml`);

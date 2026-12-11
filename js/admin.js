@@ -1,6 +1,20 @@
 let INBOX_ERR = '', SUBS_ERR = '', INBOX = [], SUBS = [], SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
 const app = $('#app');
 const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
+
+// ===== تشغيل الإرسال فورًا من زرار 🔔 =====
+// التوكن بيتخزن في المتصفح ده بس (localStorage). مبيتحطش في قاعدة البيانات ولا في الكود ولا بيتطبع في أي لوج.
+const GH_TOKEN_KEY = 'khawater_ghtok';
+const GH_DISPATCH = 'https://api.github.com/repos/YE-MODS/khawater/actions/workflows/push.yml/dispatches';
+const ghToken = () => { try { return (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); } catch (e) { return ''; } };
+async function ghDispatch() {
+  const tok = ghToken();
+  if (!tok) return { ok: false, code: 0 };
+  try {
+    const r = await fetch(GH_DISPATCH, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) });
+    return { ok: r.status === 204, code: r.status };
+  } catch (e) { return { ok: false, code: -1 }; }
+}
 async function load() {
   [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP, PLANS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll(), DB.plans()]);
   INBOX_ERR = SUBS_ERR = '';
@@ -42,7 +56,14 @@ function vPosts() {
     const id = b.dataset.n, p = PUB.find(x => x.id === id); if (!p) return;
     const who = PCOUNT ? 'لـ ' + nAr(PCOUNT) + ' متابع' : 'لكل المتابعين المسجلين (الموقع والتطبيق)';
     if (!confirm((SENT[id] ? 'المنشور ده اتبلّغ عنه قبل كده. ' : '') + 'هيتبعت إشعار "' + p.title + '" ' + who + ' خلال حوالي ١٠ إلى ٢٠ دقيقة. تمام؟')) return;
-    try { await DB.queuePush(id); toast('اتحط في الدور. الإشعار هيتبعت خلال دقايق'); } catch (e) { toast('تعذر: ' + e.message); }
+    try { await DB.queuePush(id); } catch (e) { toast('تعذر: ' + e.message); return; }
+    if (!ghToken()) { toast('اتحط في الدور، بس مفيش توكن محفوظ فالإرسال ممكن يتأخر ساعات. حط التوكن من تبويب إعدادات الموقع'); return; }
+    toast('اتحط في الدور، بنشغّل الإرسال...');
+    const d = await ghDispatch();
+    if (d.ok) toast('تمام، الإشعار في السكة وهيوصلك خلال دقيقة');
+    else if (d.code === 401 || d.code === 403) toast('التوكن غلط أو صلاحيته خلصت. الإشعار محفوظ في الدور وهيتبعت مع أول تشغيل تلقائي');
+    else if (d.code === 404) toast('مش لاقي الـ workflow في الريبو. الإشعار محفوظ في الدور وهيتبعت مع أول تشغيل تلقائي');
+    else toast('الإشعار محفوظ في الدور، بس التشغيل الفوري ماجابش نتيجة (' + (d.code === -1 ? 'مشكلة إنترنت' : 'كود ' + d.code) + '). هيتبعت مع أول تشغيل تلقائي');
   });
   $('#pane').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (!confirm('حذف المنشور نهائياً؟')) return; await DB.deletePost(b.dataset.d); await load(); show(); toast('تم الحذف'); });
 }
@@ -205,9 +226,18 @@ function vSettings() {
   <label>اسم الراعي</label><input id="p1" maxlength="80" value="${esc(SET.sponsorName)}">
   <label>سطر تعريفي</label><input id="p2" maxlength="160" value="${esc(SET.sponsorText)}">
   <div class="row2"><div><label>رابط الراعي (اختياري)</label><input id="p3" dir="ltr" placeholder="https://..." value="${esc(SET.sponsorUrl)}"></div><div><label>رابط شعار (اختياري)</label><input id="p4" dir="ltr" placeholder="https://..." value="${esc(SET.sponsorImage)}"></div></div>
-  <div class="actions"><button class="btn pri" id="ss">حفظ</button>${DB.DEMO ? '<button class="btn" id="rs">إعادة البيانات التجريبية</button>' : ''}</div></div>`;
+  <div class="actions"><button class="btn pri" id="ss">حفظ</button>${DB.DEMO ? '<button class="btn" id="rs">إعادة البيانات التجريبية</button>' : ''}</div></div>
+  <div class="panel"><label>تشغيل إرسال الإشعارات فورًا (اختياري)</label>
+  <p class="ui" style="font-size:12px;color:var(--muted);line-height:1.9;margin:0 0 8px">زرار 🔔 بيحط الخاطرة في الدور، والإرسال بيطلع مع أول تشغيل تلقائي، وممكن يتأخر ساعات. لو حطيت توكن جيتهاب هنا، الإرسال هيطلع في ثواني بعد ما تدوس 🔔.<br>التوكن بيتخزن في المتصفح ده بس. مش بيتبعت لقاعدة البيانات ولا بيتكتب في الكود ولا في أي لوج.</p>
+  <input id="gh1" type="password" dir="ltr" autocomplete="off" spellcheck="false" maxlength="200" placeholder="github_pat_...">
+  <div class="actions" style="margin-top:10px"><button class="btn pri" id="gh2">حفظ التوكن</button><button class="btn" id="gh3">مسح التوكن</button></div>
+  <p class="ui" id="gh4" style="font-size:12px;color:var(--muted);margin:8px 0 0"></p></div>`;
   $('#ss').onclick = async () => { { const o = { siteName: $('#s1').value.trim() || 'خواطر', tagline: $('#s2').value.trim(), about: $('#s3').value.trim(), contactPhone: $('#w1').value.replace(/\D/g, ''), contactText: $('#w2').value.trim(), sponsorOn: $('#p0').value, sponsorName: $('#p1').value.trim(), sponsorText: $('#p2').value.trim(), sponsorUrl: $('#p3').value.trim(), sponsorImage: $('#p4').value.trim() }; const uu = $('#u6').value.trim(); if (uu && !/^https?:\/\//i.test(uu)) return toast('رابط التحديث لازم يبدأ بـ https://'); if ($('#u0').value === '1' && !$('#u2').value.trim() && !$('#u5').value.trim()) return toast('اكتب عنوان أو نص للإشعار'); Object.assign(o, { updOn: $('#u0').value, updStyle: $('#u1').value, updTitle: $('#u2').value.trim(), updVersion: $('#u3').value.trim(), updDate: $('#u4').value, updBody: $('#u5').value.trim(), updUrl: uu }); const g1 = $('#g1').value.trim(), g2 = $('#g2').value.trim(); if (g1 !== o.siteName) o.sigLine1 = g1; if (g2 !== siteUrl()) o.sigLine2 = g2; const m1 = $('#m1').value.trim(), m2 = $('#m2').value; if (m1 !== o.siteName) o.wmText = m1; if (m2 !== 'light') o.wmLevel = m2; const fd = footDefaults(o), f1 = $('#f1').value.trim(), f2 = $('#f2').value.trim(); if (f1 !== fd.footerLine) o.footerLine = f1; if (f2 !== fd.copyright) o.copyright = f2; await DB.saveSettings(o); } await load(); toast('تم الحفظ'); };
   if ($('#rs')) $('#rs').onclick = () => { DB.resetDemo(); location.reload(); };
+  const ghStatus = () => { const el = $('#gh4'); if (el) el.textContent = ghToken() ? 'التوكن محفوظ على المتصفح ده ✓' : 'مفيش توكن محفوظ. الإرسال هيمشي مع التشغيل التلقائي بس، وممكن يتأخر ساعات.'; };
+  ghStatus();
+  $('#gh2').onclick = () => { const t = ($('#gh1').value || '').trim(); if (t.length < 20) return toast('التوكن قصير أوي، اتأكد إنك لزقت التوكن كله'); try { localStorage.setItem(GH_TOKEN_KEY, t); } catch (e) { return toast('المتصفح مش سامح بالحفظ'); } $('#gh1').value = ''; ghStatus(); toast('اتحفظ على المتصفح ده'); };
+  $('#gh3').onclick = () => { try { localStorage.removeItem(GH_TOKEN_KEY); } catch (e) {} $('#gh1').value = ''; ghStatus(); toast('اتمسح من المتصفح'); };
 }
 function loginView() {
   $('#outBtn').hidden = true;

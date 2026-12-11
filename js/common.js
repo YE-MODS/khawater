@@ -70,6 +70,15 @@ function renderFooter(S) {
     pa.style.cssText = 'color:var(--gold);font-family:var(--f-ui);font-size:13px;margin-inline-start:14px';
     row.parentElement.appendChild(pa);
   }
+  if (row && row.parentElement && !document.getElementById('waChannel')) {
+    const ca = document.createElement('a');
+    ca.id = 'waChannel';
+    ca.href = 'https://whatsapp.com/channel/0029Vb9Lnvu1CYoMaX3CC22C';
+    ca.target = '_blank'; ca.rel = 'noopener';
+    ca.textContent = 'قناة واتساب';
+    ca.style.cssText = 'color:var(--gold);font-family:var(--f-ui);font-size:13px;margin-inline-start:14px';
+    row.parentElement.appendChild(ca);
+  }
 }
 // ---------- إشعار تحديث التطبيق (من الأدمن) ----------
 const safeUrl = (u) => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';

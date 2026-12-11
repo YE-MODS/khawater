@@ -74,12 +74,12 @@ for (const p of list) {
   const cat = (cats[p.categoryId] || {}).name || '';
   const locked = p.locked === true, url = `${SITE}p/${p.id}/`;
   const img = /^https:\/\//.test(p.shareImg || '') ? p.shareImg : /^https:\/\//.test(p.cover || '') ? p.cover : SITE + 'og.png';
-  const ld = locked ? '' : `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, inLanguage: 'ar', datePublished: new Date(p.createdAt).toISOString(), mainEntityOfPage: url, image: img, publisher: { '@type': 'Organization', name: siteName } }).replace(/</g, '\\u003c')}</script>`;
+  const ld = locked ? '' : `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, inLanguage: 'ar', datePublished: new Date(p.createdAt).toISOString(), mainEntityOfPage: url, image: img, publisher: { '@type': 'Organization', name: siteName }, ...(p.author ? { author: { '@type': 'Person', name: String(p.author) } } : {}) }).replace(/</g, '\\u003c')}</script>`;
   const body = locked ? `<div class="lockbox"><div class="lk">🔒</div><b>محتوى حصري للمشتركين</b></div>` : `<div class="body">${paragraphs(shownBody(p.title, p.body))}</div>`;
   emit('p/' + p.id, {
     title: `${p.title} | ${siteName}`, ogTitle: p.title, type: 'article', img, ld, noindex: locked,
     desc: locked ? 'محتوى حصري للمشتركين في ' + siteName : clip(shownBody(p.title, p.body), 155),
-    pre: `<article class="post"><a class="back" href="./">← ${esc(cat || siteName)}</a><span class="tag">${esc(cat)}${cat ? ' | ' : ''}<bdi>${fmt(p.createdAt)}</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div>${body}</article>`,
+    pre: `<article class="post"><a class="back" href="./">← ${esc(cat || siteName)}</a><span class="tag">${esc(cat)}${cat ? ' | ' : ''}<bdi>${fmt(p.createdAt)}</bdi></span><h1>${esc(p.title)}</h1>${p.author ? `<div class="by" style="font-family:var(--f-ui);font-size:14px;color:var(--muted);margin:2px 0 0">✍ بقلم <b style="color:var(--accent);font-weight:500">${esc(p.author)}</b></div>` : ''}<div class="orn">✦ ✦ ✦</div>${body}</article>`,
   });
   if (!locked) addUrl(url, p.createdAt);
 }

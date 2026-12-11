@@ -60,6 +60,16 @@ function renderFooter(S) {
   const d = footDefaults(S), v = (k) => String(S[k] !== undefined ? S[k] : d[k]).trim(), c = document.getElementById('credit'), r = document.getElementById('copy');
   if (c) { c.textContent = v('footerLine').replace(/@/g, '\u200E@'); c.hidden = !c.textContent; }
   if (r) { r.textContent = v('copyright').replace(/\{year\}/g, new Date().getFullYear()).replace(/@/g, '\u200E@'); r.hidden = !r.textContent; }
+  // لينك سياسة الخصوصية في الفوتر: بيتضاف مرة واحدة على كل صفحة بتحمّل common.js
+  const row = document.getElementById('subLink');
+  if (row && row.parentElement && !document.getElementById('privacyLink')) {
+    const pa = document.createElement('a');
+    pa.id = 'privacyLink';
+    pa.href = new URL('privacy.html', document.baseURI || location.href).href;
+    pa.textContent = 'سياسة الخصوصية';
+    pa.style.cssText = 'color:var(--gold);font-family:var(--f-ui);font-size:13px;margin-inline-start:14px';
+    row.parentElement.appendChild(pa);
+  }
 }
 // ---------- إشعار تحديث التطبيق (من الأدمن) ----------
 const safeUrl = (u) => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';

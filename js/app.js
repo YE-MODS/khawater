@@ -8,6 +8,10 @@ function upsellHtml() { const w = waLink(SET); return `<p class="upsell">${MEMBE
 const ENDED = () => !!localStorage.getItem('khawater_code');
 const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
 const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
+// «من المستخدمين»: الخواطر اللي جت من القراء (submissions) واتوافقت عليها.
+// وقت الموافقة بنسجّل اسم صاحب الخاطرة في author، فالبوست اللي عليه author = خاطرة من قارئ.
+const fromUsers = (p) => !!String((p && p.author) || '').trim();
+const userPosts = () => POSTS.filter(fromUsers);
 function card(p) {
   const ex = shownBody(p.title, p.body).replace(/\s+/g, ' ').slice(0, 160);
   return `<a class="card" href="${esc(L('#/p/' + p.id))}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta">${p.author ? `✍ ${esc(p.author)} | ` : ''}<bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
@@ -38,15 +42,15 @@ function adsDecorate() {
 }
 function chips(active) {
   const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${esc(L(href))}">${txt}</a>`;
-  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="${L('#/')}">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') +
+  $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="${L('#/')}">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') + ch('users', '#/users', 'من المستخدمين') +
     CATS.map(c => ch(c.id, '#/c/' + c.id, (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
     ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
 }
 // بوستات مشابهة: ٣ من نفس القسم (الأحدث أولا)، ولو أقل من ٣ نكمل بأحدث بوستات الموقع
 // ---------- تنقل نضيف: كل صفحة ليها رابط حقيقي (/about/ /c/<id>/ /p/<id>/ ...) من غير # ومن غير reload ----------
 const CLEAN = /^https?:/.test(location.protocol);
-const ROUTE_RE = /^(?:(p|c)\/([^/]+)|(about|latest|top|fav))$/;
-const BASE = CLEAN ? location.origin + location.pathname.replace(/(\/(?:p|c)\/[^/]*\/?|\/(?:about|latest|top|fav)\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') : '';
+const ROUTE_RE = /^(?:(p|c)\/([^/]+)|(about|latest|top|fav|users))$/;
+const BASE = CLEAN ? location.origin + location.pathname.replace(/(\/(?:p|c)\/[^/]*\/?|\/(?:about|latest|top|fav|users)\/?)?(index\.html)?$/, '').replace(/\/?$/, '/') : '';
 // '#/p/x' أو 'p/x' → رابط نضيف (والرئيسية = BASE)
 function urlFor(route) {
   route = String(route).replace(/^#\/?/, '').replace(/\/$/, '');
@@ -124,8 +128,8 @@ function route() {
     $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: postUrl(p.id) }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(postUrl(p.id)), toast('تم نسخ الرابط'));
     return;
   }
-  if (t === 'latest' || t === 'top' || t === 'fav' || t === 'about') {
-    chips(t); document.title = ({ latest: 'أحدث البوستات', top: 'الأكثر قراءة', fav: 'المفضلة', about: 'من نحن' })[t] + ' | ' + SET.siteName;
+  if (t === 'latest' || t === 'top' || t === 'fav' || t === 'users' || t === 'about') {
+    chips(t); document.title = ({ latest: 'أحدث البوستات', top: 'الأكثر قراءة', fav: 'المفضلة', users: 'من المستخدمين', about: 'من نحن' })[t] + ' | ' + SET.siteName;
     if (t === 'about') {
       const w = waLink(SET);
       app.innerHTML = `<section class="hero"><h1>من نحن</h1><div class="orn">✦ ✦ ✦</div></section><article class="post" style="padding-top:6px"><div class="body">${paragraphs(SET.about || 'خواطر مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.')}</div><div class="actions"><a class="btn pri" href="https://whatsapp.com/channel/0029Vb9Lnvu1CYoMaX3CC22C" target="_blank" rel="noopener">تابعنا على واتساب</a>${w ? `<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">تواصل معنا على واتساب</a>` : ''}</div>${sponsorHtml(SET)}</article>`;
@@ -134,9 +138,9 @@ function route() {
     const f = favs();
     const ranked = POSTS.filter(p => VIEWS[p.id] > 0).sort((a, b) => (VIEWS[b.id] - VIEWS[a.id]) || (b.createdAt - a.createdAt)).slice(0, 20);
     const noData = t === 'top' && !ranked.length;
-    const list = t === 'latest' ? POSTS.slice(0, 20) : t === 'top' ? (noData ? POSTS.slice(0, 20) : ranked) : POSTS.filter(p => f.includes(p.id));
-    const head = t === 'top' ? `<h1>الأكثر قراءة</h1><p>${noData ? 'لسه مفيش مشاهدات كفاية، دي أحدث البوستات لحد ما الأرقام تتجمع' : 'أعلى ' + nAr(list.length) + ' بوست من حيث المشاهدات'}</p>` : t === 'latest' ? `<h1>أحدث البوستات</h1><p>آخر ${list.length} منشور</p>` : `<h1>المفضلة</h1><p>${list.length} محفوظ على جهازك</p>`;
-    app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `${gridWithAds(list)}` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : 'لا توجد منشورات بعد.'}</div>`);
+    const list = t === 'latest' ? POSTS.slice(0, 20) : t === 'top' ? (noData ? POSTS.slice(0, 20) : ranked) : t === 'users' ? userPosts() : POSTS.filter(p => f.includes(p.id));
+    const head = t === 'top' ? `<h1>الأكثر قراءة</h1><p>${noData ? 'لسه مفيش مشاهدات كفاية، دي أحدث البوستات لحد ما الأرقام تتجمع' : 'أعلى ' + nAr(list.length) + ' بوست من حيث المشاهدات'}</p>` : t === 'latest' ? `<h1>أحدث البوستات</h1><p>آخر ${list.length} منشور</p>` : t === 'users' ? `<h1>من المستخدمين</h1><p>${list.length ? nAr(list.length) + ' خاطرة وصلتنا من القراء' : 'الخواطر اللي بتوصلنا من القراء'}</p>` : `<h1>المفضلة</h1><p>${list.length} محفوظ على جهازك</p>`;
+    app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `${gridWithAds(list)}` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : t === 'users' ? 'لسه مفيش خواطر من المستخدمين. أول خاطرة توصلنا وتتوافق هتظهر هنا.' : 'لا توجد منشورات بعد.'}</div>`);
     return;
   }
   const cid = t === 'c' ? id : null; chips(cid); document.title = cid ? catName(cid) + ' | ' + SET.siteName : SET.siteName;

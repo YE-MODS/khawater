@@ -94,7 +94,8 @@ function vEdit() {
   $('#pub').onclick = () => save(true); $('#dr').onclick = () => save(false); if ($('#up')) $('#up').onclick = () => save(false);
 }
 function vInbox() {
-  const catOpts = () => CATS.map(c => `<option value="${esc(c.id)}">${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('');
+  // القسم بيتحدد هنا وقت الموافقة — مفيش قسم مقترح من صاحب الخاطرة
+  const catOpts = () => '<option value="">— اختار القسم —</option>' + CATS.map(c => `<option value="${esc(c.id)}">${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('');
   // كشف التكرار: بنقارن النص من غير تشكيل ولا علامات ولا فروق بين الألف والهمزة والياء والتاء المربوطة
   const norm = (t) => String(t == null ? '' : t).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\u0600-\u06FFA-Za-z0-9]/g, '').toLowerCase();
   const pubNorm = PUB.concat(DRF).map(p => ({ title: p.title, n: norm(p.body) }));
@@ -112,11 +113,12 @@ function vInbox() {
       <div class="m"><b>${esc(x.name)}</b> <span class="badge ${app ? 'pub' : ''}">${app ? 'من التطبيق' : 'من الموقع'}</span>${x.adWatched ? '<span class="badge">شاف إعلان</span>' : ''} | <bdi>${fmtDate(x.createdAt)}</bdi>${x.email ? ' | <bdi dir="ltr">' + esc(x.email) + '</bdi>' : ''}</div>
       ${dup ? '<div class="err" style="display:block;margin:8px 0 0">⚠ ' + esc(dup) + '</div>' : ''}
       <div class="tx">${esc(x.text)}</div>
-      <div class="actions" style="margin-top:8px;gap:6px"><select data-cs="${esc(x.id)}" style="width:auto;display:inline-block;padding:4px 8px;font-size:13px">${catOpts()}</select><button class="btn sm pri" data-ok="${esc(x.id)}">موافقة ونشر</button><button class="btn sm" data-dr="${esc(x.id)}">موافقة (مسودة)</button><button class="btn sm dng" data-no="${esc(x.id)}">رفض</button>${app ? `<button class="btn sm dng" data-blk="${esc(x.id)}" title="منع الجهاز ده من إرسال خواطر تانية">رفض وحظر الجهاز</button>` : ''}</div>
+      <div class="pickcat" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px"><span style="font-family:var(--f-ui);font-size:13px;color:var(--muted)">القسم — انت اللي بتختاره:</span><select data-cs="${esc(x.id)}" style="width:auto;display:inline-block;padding:6px 8px;font-size:14px">${catOpts()}</select></div>
+      <div class="actions" style="margin-top:8px;gap:6px"><button class="btn sm pri" data-ok="${esc(x.id)}">موافقة ونشر</button><button class="btn sm" data-dr="${esc(x.id)}">موافقة (مسودة)</button><button class="btn sm dng" data-no="${esc(x.id)}">رفض</button>${app ? `<button class="btn sm dng" data-blk="${esc(x.id)}" title="منع الجهاز ده من إرسال خواطر تانية">رفض وحظر الجهاز</button>` : ''}</div>
     </div>`;
   };
   $('#pane').innerHTML = `<h3 style="font-family:var(--f-head);margin:6px 0 10px">خواطر وصلت من القراء (${nAr(INBOX.length)})</h3>
-    <p class="ui" style="font-size:13px;color:var(--muted);margin:0 0 12px">مفيش حاجة بتظهر على الموقع غير لما توافق. الموافقة بتحفظ اسم صاحب الخاطرة معاها، والاسم بيظهر تحتها على الموقع وفي صفحتها.</p>` +
+    <p class="ui" style="font-size:13px;color:var(--muted);margin:0 0 12px">مفيش حاجة بتظهر على الموقع غير لما توافق. القسم بتختاره انت من اللستة اللي جنب كل خاطرة قبل الموافقة (مفيش قسم مقترح من صاحب الخاطرة)، وبعد الموافقة بتظهر في القسم ده وفي «من المستخدمين»، واسم صاحبها بيظهر تحتها.</p>` +
     (INBOX_ERR ? `<div class="err" style="display:block">تعذر قراءة الواردة من قاعدة البيانات، فمش معناها إن مفيش خواطر. غالبا قواعد فايربيز (Rules) لسه القديمة: الصق ملف database.rules.json الجديد في Realtime Database ثم Rules واضغط Publish، وتأكد إنك داخل بحساب الأدمن.<br><bdi dir="ltr" style="font-size:12px">${esc(INBOX_ERR)}</bdi></div>` : '') +
     (INBOX.length ? INBOX.map(item).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
     `<h3 style="font-family:var(--f-head);margin:26px 0 10px">المشتركين بالإيميل (${nAr(SUBS.length)})</h3>
@@ -127,6 +129,11 @@ function vInbox() {
     const x = INBOX.find(y => y.id === btn.dataset.ok || y.id === btn.dataset.dr); if (!x) return;
     const sel = $('#pane').querySelector('[data-cs="' + x.id + '"]');
     const cat = sel ? sel.value : '';
+    if (!cat) {
+      if (sel) { sel.style.outline = '2px solid var(--danger)'; sel.focus(); }
+      toast('اختار القسم الأول، بعدها وافق');
+      return;
+    }
     const ex = !!(CATS.find(c => c.id === cat) || {}).exclusive;
     btn.disabled = true;
     try {

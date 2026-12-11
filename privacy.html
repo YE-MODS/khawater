@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سياسة الخصوصية | خواطر</title>
+<meta name="description" content="سياسة خصوصية موقع وتطبيق خواطر: إيه البيانات اللي بنجمعها وإزاي بنستخدمها وإيه حقوقك.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://ye-mods.github.io/khawater/privacy.html">
+<meta property="og:type" content="website"><meta property="og:locale" content="ar_AR">
+<meta property="og:site_name" content="خواطر"><meta property="og:title" content="سياسة الخصوصية | خواطر">
+<meta property="og:description" content="سياسة خصوصية موقع وتطبيق خواطر: إيه البيانات اللي بنجمعها وإزاي بنستخدمها وإيه حقوقك.">
+<meta property="og:url" content="https://ye-mods.github.io/khawater/privacy.html">
+<meta property="og:image" content="https://ye-mods.github.io/khawater/og.png">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://ye-mods.github.io/khawater/og.png"><meta name="theme-color" content="#1f5c4d">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600&family=Readex+Pro:wght@300;400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600&family=Readex+Pro:wght@300;400;500&display=swap"></noscript><link rel="stylesheet" href="css/style.css">
+<style>
+.privacy .body h2{font-family:var(--f-head);font-size:26px;line-height:1.6;color:var(--accent);margin:1.5em 0 .35em}
+.privacy .body h2:first-child{margin-top:.2em}
+.privacy .body ul{margin:0 0 1.1em;padding-inline-start:1.3em}
+.privacy .body li{margin:0 0 .55em}
+.privacy .body a{color:var(--accent);text-decoration:underline}
+.privacy .body .ltr{font-family:var(--f-ui);font-size:17px;line-height:1.95;text-align:left;direction:ltr;unicode-bidi:isolate}
+.privacy .body .ltr h2{font-family:var(--f-ui);font-size:22px}
+.privacy .body .note{font-family:var(--f-ui);font-size:14px;line-height:1.9;color:var(--muted)}
+</style>
+<script defer src="js/config.js"></script><script defer src="js/db.js"></script><script defer src="js/common.js"></script><script defer src="js/push.js"></script></head>
+<body>
+<div id="upd"></div>
+<header class="top"><div class="wrap">
+ <div class="row"><a href="./" class="brand"><img class="brand-i" src="img/icon.svg" width="40" height="40" alt=""><span id="siteName">خواطر</span></a>
+ <span class="tb"><button class="send-btn" id="sendBtn" type="button" aria-label="ابعت خاطرتك"><span aria-hidden="true">✍</span> ابعت خاطرتك</button><button class="icon-btn" id="bellBtn" hidden aria-label="التنبيهات">🔔</button><button class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="تبديل الوضع">☾</button></span></div>
+ <nav class="chips" id="chips"><a class="chip" href="./">الكل</a><a class="chip" href="about/">من نحن</a><a class="chip on" href="privacy.html">سياسة الخصوصية</a></nav></div></header>
+<main class="wrap" id="app"><article class="post privacy">
+<a class="back" href="./">← الرئيسية</a>
+
+<div id="arBlock">
+<span class="tag">آخر تحديث: ١١ ديسمبر ٢٠٢٦</span>
+<h1>سياسة الخصوصية</h1>
+<div class="orn">✦ ✦ ✦</div>
+<p class="ui"><button class="btn" id="langBtn" type="button">للغة الانجليزية اضغط هنا</button></p>
+<div class="body">
+<p>السياسة دي بتشرح إيه البيانات اللي بنجمعها في موقع خواطر وتطبيق خواطر، وإزاي بنستخدمها، وإيه حقوقك. إحنا بنجمع أقل قدر ممكن من البيانات، ومفيش عندنا حسابات للمستخدمين ولا بيع لبياناتك.</p>
+
+<h2>١. البيانات في التطبيق</h2>
+<ul>
+<li>التطبيق بيقرا الخواطر والأقسام من قاعدة بيانات Firebase Realtime Database عشان يعرضها. مفيش حساب مستخدم، ومفيش اسم ولا إيميل ولا رقم تليفون.</li>
+<li>شاشة كود الاشتراك: عشان نتأكد إن الكود صحيح، التطبيق بيعمل تسجيل دخول مجهول في Firebase (Anonymous Authentication). المعرّف اللي بيرجع مجهول وملوش أي علاقة بيك ولا ببياناتك.</li>
+<li>الكود اللي بتكتبه وتاريخ انتهائه بيتخزنوا على جهازك انت بس.</li>
+<li>جلسة الدخول المجهولة (معرّف وتوكن) بتتخزن على جهازك عشان تفضل مشترك من غير ما تكتب الكود كل مرة.</li>
+<li>التفضيلات بتتخزن على جهازك انت بس، ومش بتترفع للسيرفر: المفضلة، والخواطر اللي اتقرت، وآخر مرة فتحت كل قسم، والثيم (فاتح أو غامق)، وحجم الخط، وخيارات صورة المشاركة.</li>
+<li>الإشعارات: لما تفعّل الإشعارات، توكن الجهاز من Firebase Cloud Messaging بيتخزن في قاعدة البيانات عشان نقدر نبعتلك تنبيه بالخواطر الجديدة. التوكن مش مربوط باسم ولا إيميل ولا رقم.</li>
+<li>عداد المشاهدات: رقم عام لكل خاطرة، من غير أي هوية بتتخزن معاه. التطبيق بيزوّد الرقم مرة واحدة لكل خاطرة على كل جهاز، والموقع بيزوّده مرة واحدة في الجلسة.</li>
+<li>التطبيق مش بيوصل للموقع الجغرافي، ولا جهات الاتصال، ولا الكاميرا، ولا الميكروفون، ولا الصور.</li>
+</ul>
+
+<h2>٢. البيانات في الموقع</h2>
+<ul>
+<li>القراءة عامة من غير تسجيل دخول.</li>
+<li>نموذج «ابعت خاطرتك»: الاسم، نص الخاطرة، وإيميل اختياري لو حبيت نتواصل معاك. البيانات دي بتتخزن في Firebase وبيشوفها الأدمن بس.</li>
+<li>اشتراك الإيميل: الإيميل بس، عشان يوصلك تنبيه بالجديد.</li>
+<li>تسجيل دخول الأدمن بإيميل وباسورد عن طريق Firebase Authentication، للأدمن بس. الزوار ملهمش حسابات ولا كلمات مرور على الموقع.</li>
+</ul>
+
+<h2>٣. الإعلانات والكوكيز</h2>
+<ul>
+<li>ممكن نعرض إعلانات Google AdSense على الموقع، وإعلانات Google AdMob في التطبيق.</li>
+<li>مقدّمي الإعلانات، ومنهم جوجل، بيستخدموا كوكيز أو معرّفات إعلانية عشان يعرضوا إعلانات، وممكن يعرضوا إعلانات مبنية على زياراتك السابقة للموقع أو لمواقع تانية.</li>
+<li>إزاي توقف الإعلانات المخصصة:
+<ul>
+<li>من إعدادات إعلانات جوجل: <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener">google.com/settings/ads</a></li>
+<li>من صفحة اختيارات الإعلانات: <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info/choices</a></li>
+<li>في التطبيق: إعدادات جوجل على أندرويد ← الإعلانات ← حذف معرّف الإعلانات.</li>
+</ul>
+</li>
+<li>إحنا مش بنبيع بياناتك، ومش بنشاركها مع حد غير الخدمات اللي شغالة الموقع والتطبيق والموضحين تحت.</li>
+</ul>
+
+<h2>٤. الأطراف التالتة</h2>
+<ul>
+<li>Google Firebase: قاعدة البيانات، والإشعارات، وتسجيل الدخول المجهول. البيانات بتتخزن على سيرفرات جوجل.</li>
+<li>Google AdSense و AdMob: الإعلانات على الموقع وفي التطبيق.</li>
+<li>GitHub Pages: استضافة الموقع.</li>
+<li>بيانات الاستخدام المرتبطة بالإعلانات ممكن تتبعت لجوجل حسب سياساتها. تقدر تقرا سياسة خصوصية جوجل من <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</li>
+</ul>
+
+<h2>٥. الأطفال تحت ١٣ سنة</h2>
+<p>الموقع والتطبيق مش موجّهين للأطفال تحت ١٣ سنة، ومش بنجمع بيانات منهم عن قصد. لو انت ولي أمر واكتشفت إن طفلك بعت لنا بيانات، ابعتلنا على الإيميل اللي تحت وإحنا هنمسحها.</p>
+
+<h2>٦. حقوقك</h2>
+<ul>
+<li>تعرف إيه البيانات اللي عندنا عنك، وتطلب مسحها.</li>
+<li>المفضلة والكود على جهازك: مسح بيانات التطبيق أو إلغاء تثبيته بيمسحهم.</li>
+<li>خاطرة بعتها أو إيميل اشتراك: ابعتلنا على <a href="mailto:youssef3brahim@gmail.com">youssef3brahim@gmail.com</a> ونمسحهم.</li>
+<li>توكن الإشعارات: بيتشال لما تلغي تثبيت التطبيق، أو لما تطلب مننا.</li>
+</ul>
+
+<h2>٧. مدة الاحتفاظ بالبيانات</h2>
+<ul>
+<li>الخواطر المرسلة وإيميلات الاشتراك: لحد ما تطلب مسحها أو لحد ما نمسحها.</li>
+<li>توكنات الإشعارات: لحد ما التطبيق يتشال أو التوكن يبقى غير صالح.</li>
+<li>عدادات المشاهدات: أرقام مجمعة بدون أي هوية.</li>
+<li>مزوّدي الاستضافة (جوجل وجيتهاب) ممكن يحتفظوا بسجلات تقنية حسب سياساتهم.</li>
+</ul>
+
+<h2>٨. التغييرات على السياسة</h2>
+<p>ممكن نحدّث السياسة دي، والتاريخ اللي فوق بيتغير معاها. أي تغيير مهم بننشره في نفس الصفحة.</p>
+
+<h2>٩. تواصل معانا</h2>
+<p>أي سؤال عن الخصوصية أو طلب مسح بيانات: <a href="mailto:youssef3brahim@gmail.com">youssef3brahim@gmail.com</a></p>
+</div>
+</div>
+
+<div id="enBlock" hidden>
+<span class="tag">Last updated: December 11, 2026</span>
+<h1>Privacy Policy</h1>
+<div class="orn">✦ ✦ ✦</div>
+<p class="ui" dir="ltr"><button class="btn" id="langBtn2" type="button">العربية</button></p>
+<div class="body"><div class="ltr">
+<p>This policy explains what data the Khawater website and the Khawater Android app collect, how we use it, and what your rights are. We collect as little as possible. There are no user accounts and we do not sell your data.</p>
+
+<h2>1. Data in the app</h2>
+<ul>
+<li>The app reads posts and categories from Firebase Realtime Database to display them. There is no user account, and we do not ask for a name, email address or phone number.</li>
+<li>The subscription code screen uses Firebase Anonymous Authentication to check that a code is valid. The resulting identifier is anonymous and is not linked to you or to any personal data.</li>
+<li>The code you enter and its expiry date are stored on your device only.</li>
+<li>The anonymous session (identifier and token) is stored on your device so you stay subscribed without entering the code again.</li>
+<li>Your preferences are stored on your device only and are never uploaded to the server: favourites, the posts you have read, when you last opened each category, the theme (light or dark), the font size, and share-image options.</li>
+<li>Notifications: when you enable notifications, the device token from Firebase Cloud Messaging is stored in the database so we can send you a notification about new posts. The token is not linked to a name, email or phone number.</li>
+<li>View counts: a public number per post, with no identity stored alongside it. The app increases it once per post on each device; the website increases it once per session.</li>
+<li>The app does not access your location, contacts, camera, microphone or photos.</li>
+</ul>
+
+<h2>2. Data on the website</h2>
+<ul>
+<li>Reading is public and needs no sign-in.</li>
+<li>The "share a thought" form collects a name, the text, and an optional email if you want us to contact you. This is stored in Firebase and only the admin can see it.</li>
+<li>Email subscription collects the email address only, so we can notify you about new posts.</li>
+<li>Admin sign-in uses email and password through Firebase Authentication, for the admin only. Visitors have no accounts or passwords on the site.</li>
+</ul>
+
+<h2>3. Ads and cookies</h2>
+<ul>
+<li>We may show Google AdSense ads on the website, and Google AdMob ads in the app.</li>
+<li>Third-party vendors, including Google, use cookies or advertising identifiers to serve ads, and may serve ads based on your prior visits to this website or other websites.</li>
+<li>How to turn off personalised ads:
+<ul>
+<li>Google Ads Settings: <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener">google.com/settings/ads</a></li>
+<li>Ad Choices: <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info/choices</a></li>
+<li>In the app: Android Settings → Google → Ads → Delete advertising ID.</li>
+</ul>
+</li>
+<li>We do not sell your data, and we do not share it except with the services that run the site and the app, listed below.</li>
+</ul>
+
+<h2>4. Third parties</h2>
+<ul>
+<li>Google Firebase: database, notifications and anonymous sign-in. Data is stored on Google servers.</li>
+<li>Google AdSense and AdMob: ads on the website and in the app.</li>
+<li>GitHub Pages: website hosting.</li>
+<li>Usage data related to ads may be sent to Google under its own policies. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</li>
+</ul>
+
+<h2>5. Children under 13</h2>
+<p>The website and the app are not directed at children under 13, and we do not knowingly collect their data. If you are a parent and believe your child has sent us data, email us at the address below and we will delete it.</p>
+
+<h2>6. Your rights</h2>
+<ul>
+<li>You can ask what data we hold about you, and ask us to delete it.</li>
+<li>Favourites and the code on your device: clearing the app data or uninstalling the app removes them.</li>
+<li>A thought you submitted or a subscription email: email <a href="mailto:youssef3brahim@gmail.com">youssef3brahim@gmail.com</a> and we will delete it.</li>
+<li>The notification token: removed when you uninstall the app, or on request.</li>
+</ul>
+
+<h2>7. How long we keep data</h2>
+<ul>
+<li>Submitted thoughts and subscription emails: until you ask us to delete them, or until we delete them.</li>
+<li>Notification tokens: until the app is uninstalled or the token becomes invalid.</li>
+<li>View counts: aggregate numbers with no identity.</li>
+<li>Our hosting providers (Google and GitHub) may keep technical logs under their own policies.</li>
+</ul>
+
+<h2>8. Changes to this policy</h2>
+<p>We may update this policy, and the date above will change with it. Any significant change will be published on this page.</p>
+
+<h2>9. Contact us</h2>
+<p>Questions about privacy, or a deletion request: <a href="mailto:youssef3brahim@gmail.com">youssef3brahim@gmail.com</a></p>
+</div></div>
+</div>
+</article></main>
+<footer><div id="about"></div><form id="emailForm" class="mailbox" novalidate><label for="emE">اشترك بإيميلك ليوصلك جديد خواطر</label><div class="mrow"><input id="emE" type="email" dir="ltr" inputmode="email" autocomplete="email" placeholder="name@example.com" maxlength="120"><input id="emH" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp"><button class="btn pri" id="emB">اشترك</button></div><div class="mmsg" id="emM" role="status"></div></form><div style="margin-top:8px"><a id="subLink" style="color:var(--gold);cursor:pointer;font-family:var(--f-ui);font-size:13px">تفعيل الاشتراك</a><a id="sendLink" style="color:var(--gold);cursor:pointer;font-family:var(--f-ui);font-size:13px;margin-inline-start:14px">ابعت خاطرتك</a><a id="waLink" hidden target="_blank" rel="noopener" style="color:var(--gold);font-family:var(--f-ui);font-size:13px;margin-inline-start:14px">معندكش كود؟ اطلبه على واتساب</a><a id="privacyLink" href="privacy.html" style="color:var(--gold);font-family:var(--f-ui);font-size:13px;margin-inline-start:14px">سياسة الخصوصية</a></div><div id="credit" class="credit" hidden></div><div id="copy" class="copyr" hidden></div></footer>
+<script>
+(function () {
+  var ar = document.getElementById('arBlock'), en = document.getElementById('enBlock');
+  function show(english) {
+    ar.hidden = english; en.hidden = !english;
+    document.documentElement.lang = english ? 'en' : 'ar';
+    try { history.replaceState(null, '', english ? location.pathname + '#en' : location.pathname); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('langBtn').onclick = function () { show(true); };
+  document.getElementById('langBtn2').onclick = function () { show(false); };
+  if (location.hash === '#en') show(true);
+})();
+document.addEventListener('DOMContentLoaded', function () {
+  if (typeof DB === 'undefined') return;
+  DB.settings().then(function (S) {
+    window.SITE_SET = S;
+    var sn = document.getElementById('siteName'); if (sn && S.siteName) sn.textContent = S.siteName;
+    var a = document.getElementById('about');
+    if (a) { var t = S.about || ''; a.textContent = t.length > 110 ? t.slice(0, 110).replace(/\s+\S*$/, '') + '…' : t; }
+    if (typeof renderFooter === 'function') renderFooter(S);
+    if (typeof renderNotice === 'function') renderNotice(S);
+    var w = document.getElementById('waLink'), l = (typeof waLink === 'function') ? waLink(S) : '';
+    if (w && l) { w.href = l; w.hidden = false; }
+    var sl = document.getElementById('subLink');
+    if (sl && typeof codeDialog === 'function') { sl.onclick = codeDialog; }
+  }).catch(function () {});
+});
+</script>
+</body></html>

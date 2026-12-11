@@ -102,7 +102,7 @@ function route() {
     chips(t); document.title = ({ latest: 'أحدث البوستات', top: 'الأكثر قراءة', fav: 'المفضلة', about: 'من نحن' })[t] + ' | ' + SET.siteName;
     if (t === 'about') {
       const w = waLink(SET);
-      app.innerHTML = `<section class="hero"><h1>من نحن</h1><div class="orn">✦ ✦ ✦</div></section><article class="post" style="padding-top:6px"><div class="body">${paragraphs(SET.about || 'خواطر مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.')}</div>${w ? `<div class="actions"><a class="btn pri" href="${esc(w)}" target="_blank" rel="noopener">تواصل معنا على واتساب</a></div>` : ''}${sponsorHtml(SET)}</article>`;
+      app.innerHTML = `<section class="hero"><h1>من نحن</h1><div class="orn">✦ ✦ ✦</div></section><article class="post" style="padding-top:6px"><div class="body">${paragraphs(SET.about || 'خواطر مساحة هادئة للكلمات الطيبة، من القلب إلى القلب.')}</div><div class="actions"><a class="btn pri" href="https://whatsapp.com/channel/0029Vb9Lnvu1CYoMaX3CC22C" target="_blank" rel="noopener">تابعنا على واتساب</a>${w ? `<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">تواصل معنا على واتساب</a>` : ''}</div>${sponsorHtml(SET)}</article>`;
       return;
     }
     const f = favs();

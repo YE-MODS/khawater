@@ -13,6 +13,29 @@ function card(p) {
   return `<a class="card" href="${esc(L('#/p/' + p.id))}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
 }
 const catCount = (id) => POSTS.filter(p => p.categoryId === id).length;
+// الإعلانات: أعلى الرئيسية، وبعد أول فقرة في الخاطرة، وكل ٥ بوستات، وقبل الفوتر
+function gridWithAds(list) {
+  if (!adsReady('list')) return `<div class="grid">${list.map(card).join('')}</div>`;
+  let out = '';
+  for (let i = 0; i < list.length; i += 5) {
+    out += `<div class="grid">${list.slice(i, i + 5).map(card).join('')}</div>`;
+    if (i + 5 < list.length) out += adSlotHtml('list');
+  }
+  return out;
+}
+function adAfterFirst(html, key) {
+  const ad = adSlotHtml(key);
+  if (!ad || html.indexOf('</p>') < 0) return html;
+  return html.replace('</p>', '</p>' + ad);
+}
+function adsDecorate() {
+  if (!adsReady()) return;
+  const host = $('#app'); if (!host) return;
+  if (!curRoute()) { const t = adSlotHtml('top'); if (t) { const w = document.createElement('div'); w.innerHTML = t; host.insertBefore(w.firstElementChild, host.firstChild); } }
+  const b = adSlotHtml('bottom');
+  if (b) { const w2 = document.createElement('div'); w2.innerHTML = b; host.appendChild(w2.firstElementChild); }
+  adsFill();
+}
 function chips(active) {
   const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${esc(L(href))}">${txt}</a>`;
   $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="${L('#/')}">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') +
@@ -39,7 +62,7 @@ function curRoute() {
   return ROUTE_RE.test(rel) ? rel : '';
 }
 let LAST = '';
-function go(force) { if (!force && LAST === location.href) return; LAST = location.href; route(); }
+function go(force) { if (!force && LAST === location.href) return; LAST = location.href; route(); adsDecorate(); }
 function initNav() {
   if (CLEAN) {
     // لازم الـ base يكون مطلق، عشان بعد pushState أي مسار نسبي (صور وغيره) يفضل شغال
@@ -77,7 +100,7 @@ function route() {
     const p = POSTS.find(x => x.id === id); chips(p && p.categoryId);
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="' + esc(L('#/')) + '">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
-    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : paragraphs(shownBody(p.title, p.body))}</div>
+    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : adAfterFirst(paragraphs(shownBody(p.title, p.body)), 'post')}</div>
     <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="ls">🔊 استمع</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
     listenInit($('#ls'), () => readText(full), () => full.audio || (DB.vipAudio || {})[p.id] || (full.locked ? '' : genAudioUrl(p.id, readText(full))), p.id);
@@ -110,14 +133,14 @@ function route() {
     const noData = t === 'top' && !ranked.length;
     const list = t === 'latest' ? POSTS.slice(0, 20) : t === 'top' ? (noData ? POSTS.slice(0, 20) : ranked) : POSTS.filter(p => f.includes(p.id));
     const head = t === 'top' ? `<h1>الأكثر قراءة</h1><p>${noData ? 'لسه مفيش مشاهدات كفاية، دي أحدث البوستات لحد ما الأرقام تتجمع' : 'أعلى ' + nAr(list.length) + ' بوست من حيث المشاهدات'}</p>` : t === 'latest' ? `<h1>أحدث البوستات</h1><p>آخر ${list.length} منشور</p>` : `<h1>المفضلة</h1><p>${list.length} محفوظ على جهازك</p>`;
-    app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : 'لا توجد منشورات بعد.'}</div>`);
+    app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` + (list.length ? `${gridWithAds(list)}` : `<div class="empty">${t === 'fav' ? 'لسه مفيش بوستات في المفضلة.<br>دوس على ♡ في أي بوست.' : 'لا توجد منشورات بعد.'}</div>`);
     return;
   }
   const cid = t === 'c' ? id : null; chips(cid); document.title = cid ? catName(cid) + ' | ' + SET.siteName : SET.siteName;
   const list = cid ? POSTS.filter(p => p.categoryId === cid) : POSTS;
   const head = cid ? `<h1>${esc(catName(cid))}</h1><p>${nAr(catCount(cid))} منشور</p>` : `<h1>${esc(SET.tagline || SET.siteName)}</h1>`;
   app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` +
-    sponsorHtml(SET) + (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="empty">لا توجد منشورات في هذا القسم بعد.</div>');
+    sponsorHtml(SET) + (list.length ? `${gridWithAds(list)}` : '<div class="empty">لا توجد منشورات في هذا القسم بعد.</div>');
 }
 (async function () {
   $('#themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';

@@ -80,6 +80,13 @@
   const onceUser = (a) => new Promise((r) => { const un = a.onAuthStateChanged((u) => { un(); r(u); }); });
   let authP = null;
   const authReadyFn = () => authP || (authP = DEMO ? Promise.resolve(null) : (fauth ? onceUser(fauth) : hasAuthSession().then((has) => has ? ensureAuth().then(onceUser) : null)));
+  // جلسة مجهولة (Anonymous) للزائر: بندخل بيها مرة واحدة، وبيبقى ليه uid ثابت على الجهاز.
+  // الكتابة في submissions مربوطة بالـ uid ده، فكل جهاز ليه مكان واحد بس في طابور المراجعة.
+  const ensureAnon = async () => {
+    let u = await authReadyFn();
+    if (!u) { u = (await (await ensureAuth()).signInAnonymously()).user; authP = Promise.resolve(u); }
+    return u;
+  };
   const uid = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
   const PUBLIC_NODES = new Set(['settings', 'categories', 'posts', 'views', 'plans']), DBURL = String(cfg.databaseURL || '').replace(/\/$/, '');
@@ -117,7 +124,7 @@
     // نشر في قسم عادي: posts فيها كل حاجة. نشر في قسم حصري: posts فيها العنوان بس (وعلامة locked)،
     // والنص الحقيقي في vip (مقفول، يقراه المشتركين بس). مسودة: drafts.
     async savePost(p, publish, exclusive) {
-      const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}), ...(p.audio ? { audio: p.audio } : {}) };
+      const rec = { title: p.title, body: p.body, categoryId: p.categoryId || '', cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}), ...(p.audio ? { audio: p.audio } : {}), ...(p.author ? { author: String(p.author).slice(0, 40) } : {}) };
       if (!publish) { await write('drafts/' + p.id, rec); await write('posts/' + p.id, null); await write('vip/' + p.id, null); return; }
       if (exclusive) {
         await write('vip/' + p.id, Object.assign({ body: p.body }, p.audio ? { audio: p.audio } : {}));
@@ -136,7 +143,7 @@
         const full = p.locked ? ((vip[p.id] || {}).body || '') : p.body;
         if (!full) continue;
         const au = p.audio || (vip[p.id] || {}).audio || '';
-        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}), ...(au ? { audio: au } : {}) };
+        const rec = { title: p.title, body: full, categoryId: p.categoryId, cover: p.cover || '', createdAt: p.createdAt, sort: -p.createdAt, ...(p.shareImg ? { shareImg: p.shareImg } : {}), ...(au ? { audio: au } : {}), ...(p.author ? { author: p.author } : {}) };
         if (flag) { await write('vip/' + p.id, Object.assign({ body: full }, au ? { audio: au } : {})); { const pub = Object.assign({}, rec, { body: LOCKED_TEXT, locked: true }); delete pub.audio; await write('posts/' + p.id, pub); } }
         else { await write('posts/' + p.id, rec); await write('vip/' + p.id, null); }
       }
@@ -213,17 +220,43 @@
     async pushSent() { try { return await read('pushSent'); } catch (e) { return {}; } },
     async queuePush(id) { await write('pushQueue/' + id, Date.now()); },
     // ---- خواطر القراء + اشتراك الإيميل ----
+    // إرسال خاطرة: بندخل بجلسة مجهولة، وبنكتب في مكان الجهاز نفسه (submissions/<uid>) مرة واحدة بس
+    // القواعد بترفض أي كتابة تانية: مش ممكن تعدّل خاطرة تانية، ولا تبعت خاطرة تانية قبل ما اللي قبلها تتحل.
     async submit(o) {
-      const id = DEMO ? uid() : (await sdk()).ref('submissions').push().key;
-      await write('submissions/' + id, Object.assign({ name: o.name, text: o.text, createdAt: Date.now() }, o.email ? { email: o.email } : {}));
+      const rec = Object.assign({ name: o.name, text: o.text, createdAt: Date.now(), source: o.source || 'site' }, o.email ? { email: o.email } : {}, o.adWatched ? { adWatched: true } : {});
+      if (DEMO) { const d = demoLoad(); d.submissions = d.submissions || {}; d.submissions[uid()] = rec; demoSave(d); return; }
+      const u = await ensureAnon();
+      const ref = (await sdk()).ref('submissions/' + u.uid);
+      try { await ref.set(rec); }
+      catch (e) {
+        // لو الجهاز عنده خاطرة قيد المراجعة بالفعل، القواعد بترفض الكتابة التانية
+        let pending = false;
+        try { pending = (await ref.once('value')).exists(); } catch (e2) {}
+        if (pending) throw new Error('pending');
+        throw e;
+      }
+    },
+    // خاطرة الجهاز ده لو لسه قيد المراجعة (null لو مفيش)
+    async mySubmission() {
+      if (DEMO) return null;
+      try { const u = await authReadyFn(); if (!u) return null; const s = await (await sdk()).ref('submissions/' + u.uid).once('value'); return s.val() || null; } catch (e) { return null; }
     },
     async submissions(strict) { try { return toList(await read('submissions')).sort((a, b) => b.createdAt - a.createdAt); } catch (e) { if (strict) throw e; return []; } },
     async deleteSubmission(id) { await write('submissions/' + id, null); },
-    // موافقة = تتحول لمسودة (من غير الإيميل) وتتمسح من الواردة
-    async approveSubmission(s, categoryId) {
-      const id = this.newId(), now = Date.now(), first = s.text.split(/\n/)[0].trim();
-      const title = first.length > 50 ? first.slice(0, 50).replace(/\s+\S*$/, '') + '…' : first;
-      await write('drafts/' + id, { title: title || 'خاطرة من قارئ', body: s.text + '\n\nبقلم: ' + s.name, categoryId: categoryId || '', cover: '', createdAt: now, sort: -now });
+    // حظر جهاز (uid) من الإرسال: القواعد بترفض أي خاطرة جاية منه
+    async blockDevice(id) { await write('blocked/' + id, Date.now()); },
+    async blocked() { try { return await read('blocked'); } catch (e) { return {}; } },
+    async unblockDevice(id) { await write('blocked/' + id, null); },
+    // موافقة = تتحول لمسودة أو تتنشر على طول، واسم صاحبها بيتسجل في خانة author (مش جوه النص)
+    async approveSubmission(s, categoryId, publish, exclusive) {
+      const id = this.newId(), now = Date.now();
+      const title = deriveTitle(s.text) || 'خاطرة من قارئ';
+      const rec = { title, body: s.text, categoryId: categoryId || '', cover: '', createdAt: now, sort: -now, ...(String(s.name || '').trim() ? { author: String(s.name).trim().slice(0, 40) } : {}) };
+      if (publish && exclusive) {
+        await write('vip/' + id, { body: s.text });
+        { const pub = Object.assign({}, rec, { body: LOCKED_TEXT, locked: true }); await write('posts/' + id, pub); }
+      } else if (publish) { await write('posts/' + id, rec); }
+      else { await write('drafts/' + id, rec); }
       await write('submissions/' + s.id, null);
       return id;
     },

@@ -10,7 +10,7 @@ const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
 const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 function card(p) {
   const ex = shownBody(p.title, p.body).replace(/\s+/g, ' ').slice(0, 160);
-  return `<a class="card" href="${esc(L('#/p/' + p.id))}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta"><bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
+  return `<a class="card" href="${esc(L('#/p/' + p.id))}"><button class="fav ${isFav(p.id) ? 'on' : ''}" data-f="${esc(p.id)}" aria-label="المفضلة">${isFav(p.id) ? '♥' : '♡'}</button>${coverHtml(p.cover)}<div class="in"><span class="tag">${p.locked ? '🔒 ' : ''}${esc(catName(p.categoryId))}</span><h3>${esc(p.title)}</h3><p>${esc(ex)}</p><div class="meta">${p.author ? `✍ ${esc(p.author)} | ` : ''}<bdi>${fmtDate(p.createdAt)}</bdi>${VIEWS[p.id] ? ` | <bdi>${nAr(VIEWS[p.id])} مشاهدة</bdi>` : ''}</div></div></a>`;
 }
 const catCount = (id) => POSTS.filter(p => p.categoryId === id).length;
 // الإعلانات: أعلى الرئيسية، وبعد أول فقرة في الخاطرة، وكل ٥ بوستات، وقبل الفوتر
@@ -100,7 +100,7 @@ function route() {
     const p = POSTS.find(x => x.id === id); chips(p && p.categoryId);
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="' + esc(L('#/')) + '">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
-    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1><div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : adAfterFirst(paragraphs(shownBody(p.title, p.body)), 'post')}</div>
+    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1>${p.author ? `<div class="by" style="font-family:var(--f-ui);font-size:14px;color:var(--muted);margin:2px 0 0">✍ بقلم <b style="color:var(--accent);font-weight:500">${esc(p.author)}</b></div>` : ''}<div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : adAfterFirst(paragraphs(shownBody(p.title, p.body)), 'post')}</div>
     <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="ls">🔊 استمع</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
     listenInit($('#ls'), () => readText(full), () => full.audio || (DB.vipAudio || {})[p.id] || (full.locked ? '' : genAudioUrl(p.id, readText(full))), p.id);

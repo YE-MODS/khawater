@@ -1,4 +1,4 @@
-let INBOX_ERR = '', SUBS_ERR = '', INBOX = [], SUBS = [], SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
+let INBOX_ERR = '', SUBS_ERR = '', INBOX = [], SUBS = [], BLK = {}, SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
 const app = $('#app');
 const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 
@@ -19,6 +19,7 @@ async function load() {
   [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP, PLANS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll(), DB.plans()]);
   INBOX_ERR = SUBS_ERR = '';
   [SENT, PCOUNT, INBOX, SUBS] = await Promise.all([DB.pushSent(), DB.pushCount(), DB.submissions(true).catch(e => { INBOX_ERR = String((e && e.message) || e); return []; }), DB.subscribers(true).catch(e => { SUBS_ERR = String((e && e.message) || e); return []; })]);
+  try { BLK = await DB.blocked(); } catch (e) { BLK = {}; }
   const fp = PLANS.find(p => p.id === 'free');
   if (fp && fp.seeded) { try { await DB.savePlan(fp); fp.seeded = false; } catch (e) {} }
   PUB = PUB.map(p => p.locked ? Object.assign({}, p, { body: (VIP[p.id] || {}).body || '', audio: (VIP[p.id] || {}).audio || '' }) : p);
@@ -93,18 +94,55 @@ function vEdit() {
   $('#pub').onclick = () => save(true); $('#dr').onclick = () => save(false); if ($('#up')) $('#up').onclick = () => save(false);
 }
 function vInbox() {
-  const catSel = `<select data-cs style="width:auto;display:inline-block;padding:4px 8px;font-size:13px">${CATS.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>`;
-  $('#pane').innerHTML = `<h3 style="font-family:var(--f-head);margin:6px 0 10px">خواطر وصلت من القراء</h3>` +
-    (INBOX_ERR ? `<div class="err" style="display:block">تعذر قراءة الواردة من قاعدة البيانات، فمش معناها إن مفيش خواطر. غالبا قواعد فايربيز (Rules) لسه القديمة: الصق ملف database.rules.json الجديد في Realtime Database ثم Rules واضغط Publish، وتأكد إنك داخل بحساب الأدمن.<br><bdi dir="ltr" style="font-size:12px">${esc(INBOX_ERR)}</bdi></div>` : '') + (INBOX.length ? INBOX.map(s => `<div class="inbox-item"><div class="m"><b>${esc(s.name)}</b> | <bdi>${fmtDate(s.createdAt)}</bdi>${s.email ? ' | <bdi dir="ltr">' + esc(s.email) + '</bdi>' : ''}</div><div class="tx">${esc(s.text)}</div><div class="actions" style="margin-top:8px"><button class="btn sm pri" data-ok="${esc(s.id)}">موافقة (تتحول لمسودة)</button>${catSel}<button class="btn sm dng" data-no="${esc(s.id)}">رفض وحذف</button></div></div>`).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
+  const catOpts = () => CATS.map(c => `<option value="${esc(c.id)}">${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('');
+  // كشف التكرار: بنقارن النص من غير تشكيل ولا علامات ولا فروق بين الألف والهمزة والياء والتاء المربوطة
+  const norm = (t) => String(t == null ? '' : t).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\u0600-\u06FFA-Za-z0-9]/g, '').toLowerCase();
+  const pubNorm = PUB.concat(DRF).map(p => ({ title: p.title, n: norm(p.body) }));
+  const inboxNorm = INBOX.map(x => norm(x.text));
+  const dupNote = (i) => {
+    const n = inboxNorm[i];
+    if (n.length < 25) return '';
+    if (inboxNorm.some((x, k) => k !== i && x === n)) return 'نفس النص موجود في الواردة كمان.';
+    const hit = pubNorm.find(p => p.n && (p.n === n || (p.n.length > 40 && (p.n.indexOf(n) >= 0 || n.indexOf(p.n) >= 0))));
+    return hit ? 'قريب من منشور منشور بالفعل: ' + hit.title : '';
+  };
+  const item = (x, i) => {
+    const dup = dupNote(i), app = x.source === 'app';
+    return `<div class="inbox-item">
+      <div class="m"><b>${esc(x.name)}</b> <span class="badge ${app ? 'pub' : ''}">${app ? 'من التطبيق' : 'من الموقع'}</span>${x.adWatched ? '<span class="badge">شاف إعلان</span>' : ''} | <bdi>${fmtDate(x.createdAt)}</bdi>${x.email ? ' | <bdi dir="ltr">' + esc(x.email) + '</bdi>' : ''}</div>
+      ${dup ? '<div class="err" style="display:block;margin:8px 0 0">⚠ ' + esc(dup) + '</div>' : ''}
+      <div class="tx">${esc(x.text)}</div>
+      <div class="actions" style="margin-top:8px;gap:6px"><select data-cs="${esc(x.id)}" style="width:auto;display:inline-block;padding:4px 8px;font-size:13px">${catOpts()}</select><button class="btn sm pri" data-ok="${esc(x.id)}">موافقة ونشر</button><button class="btn sm" data-dr="${esc(x.id)}">موافقة (مسودة)</button><button class="btn sm dng" data-no="${esc(x.id)}">رفض</button>${app ? `<button class="btn sm dng" data-blk="${esc(x.id)}" title="منع الجهاز ده من إرسال خواطر تانية">رفض وحظر الجهاز</button>` : ''}</div>
+    </div>`;
+  };
+  $('#pane').innerHTML = `<h3 style="font-family:var(--f-head);margin:6px 0 10px">خواطر وصلت من القراء (${nAr(INBOX.length)})</h3>
+    <p class="ui" style="font-size:13px;color:var(--muted);margin:0 0 12px">مفيش حاجة بتظهر على الموقع غير لما توافق. الموافقة بتحفظ اسم صاحب الخاطرة معاها، والاسم بيظهر تحتها على الموقع وفي صفحتها.</p>` +
+    (INBOX_ERR ? `<div class="err" style="display:block">تعذر قراءة الواردة من قاعدة البيانات، فمش معناها إن مفيش خواطر. غالبا قواعد فايربيز (Rules) لسه القديمة: الصق ملف database.rules.json الجديد في Realtime Database ثم Rules واضغط Publish، وتأكد إنك داخل بحساب الأدمن.<br><bdi dir="ltr" style="font-size:12px">${esc(INBOX_ERR)}</bdi></div>` : '') +
+    (INBOX.length ? INBOX.map(item).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
     `<h3 style="font-family:var(--f-head);margin:26px 0 10px">المشتركين بالإيميل (${nAr(SUBS.length)})</h3>
     <div class="actions" style="margin-top:0"><button class="btn sm pri" id="csv" ${SUBS.length ? '' : 'disabled'}>تصدير الإيميلات CSV</button></div>
-    ${SUBS_ERR ? '<div class="err" style="display:block">تعذر قراءة المشتركين (نفس سبب الـ Rules). <bdi dir="ltr" style="font-size:12px">' + esc(SUBS_ERR) + '</bdi></div>' : ''}<p class="ui" style="font-size:12px;color:var(--muted)">لما تبعت لهم، حط الإيميلات في خانة BCC عشان محدش يشوف إيميل التاني.</p>`;
-  $('#pane').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
-    const s = INBOX.find(x => x.id === b.dataset.ok); if (!s) return;
-    const cat = b.parentElement.querySelector('[data-cs]'); b.disabled = true;
-    try { await DB.approveSubmission(s, cat ? cat.value : ''); await load(); show(); toast('اتحولت لمسودة. افتحها من المنشورات وراجعها وانشرها'); } catch (e) { b.disabled = false; toast('تعذر: ' + e.message); }
-  });
+    ${SUBS_ERR ? '<div class="err" style="display:block">تعذر قراءة المشتركين (نفس سبب الـ Rules). <bdi dir="ltr" style="font-size:12px">' + esc(SUBS_ERR) + '</bdi></div>' : ''}<p class="ui" style="font-size:12px;color:var(--muted)">لما تبعت لهم، حط الإيميلات في خانة BCC عشان محدش يشوف إيميل التاني.</p>
+    ${Object.keys(BLK).length ? `<h3 style="font-family:var(--f-head);margin:26px 0 10px">أجهزة محظورة (${nAr(Object.keys(BLK).length)})</h3><p class="ui" style="font-size:12px;color:var(--muted);margin:0 0 8px">الأجهزة دي مش قادرة تبعت خواطر.</p><div class="list">${Object.keys(BLK).map(k => `<div class="item"><div class="l"><span class="m"><bdi dir="ltr">${esc(k)}</bdi></span></div><div class="row2" style="flex:none"><button class="btn sm" data-unb="${esc(k)}">فك الحظر</button></div></div>`).join('')}</div>` : ''}`;
+  const approve = async (btn, publish) => {
+    const x = INBOX.find(y => y.id === btn.dataset.ok || y.id === btn.dataset.dr); if (!x) return;
+    const sel = $('#pane').querySelector('[data-cs="' + x.id + '"]');
+    const cat = sel ? sel.value : '';
+    const ex = !!(CATS.find(c => c.id === cat) || {}).exclusive;
+    btn.disabled = true;
+    try {
+      await DB.approveSubmission(x, cat, publish, ex);
+      await load(); show();
+      toast(publish ? 'اتنشرت باسم ' + x.name : 'اتحولت لمسودة. افتحها من المنشورات وراجعها وانشرها');
+    } catch (e) { btn.disabled = false; toast('تعذر: ' + e.message); }
+  };
+  $('#pane').querySelectorAll('[data-ok]').forEach(b => b.onclick = () => approve(b, true));
+  $('#pane').querySelectorAll('[data-dr]').forEach(b => b.onclick = () => approve(b, false));
   $('#pane').querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { if (!confirm('رفض وحذف الخاطرة دي نهائيا؟')) return; try { await DB.deleteSubmission(b.dataset.no); await load(); show(); toast('اتحذفت'); } catch (e) { toast('تعذر: ' + e.message); } });
+  $('#pane').querySelectorAll('[data-blk]').forEach(b => b.onclick = async () => {
+    if (!confirm('رفض الخاطرة ومنع الجهاز ده من إرسال خواطر تانية؟ (مفيد لو ده سبام)')) return;
+    try { await DB.blockDevice(b.dataset.blk); await DB.deleteSubmission(b.dataset.blk); await load(); show(); toast('اتحظر الجهاز واتحذفت الخاطرة'); } catch (e) { toast('تعذر: ' + e.message); }
+  });
+  $('#pane').querySelectorAll('[data-unb]').forEach(b => b.onclick = async () => { try { await DB.unblockDevice(b.dataset.unb); await load(); show(); toast('اتفك الحظر'); } catch (e) { toast('تعذر: ' + e.message); } });
   if ($('#csv')) $('#csv').onclick = () => {
     const q = (t) => { t = String(t); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
     const rows = ['email,date'].concat(SUBS.map(x => q(x.e) + ',' + new Date(x.t).toISOString().slice(0, 10)));

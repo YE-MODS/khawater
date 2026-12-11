@@ -399,7 +399,7 @@ function sendDialog() {
     $$('#sg').disabled = true;
     if ($$("#shh").value) { ov.remove(); toast('وصلتنا خاطرتك، شكرا ليك'); return; }
     try { await DB.submit({ name: n, text: t, email: e }); markCool('khawater_sub_t'); ov.remove(); toast('وصلتنا خاطرتك، شكرا ليك'); }
-    catch (x) { er.textContent = 'تعذر الإرسال دلوقتي. جرب بعد شوية.'; $$('#sg').disabled = false; }
+    catch (x) { er.textContent = (x && x.message === 'pending') ? 'عندك خاطرة قيد المراجعة بالفعل. استنى موافقتنا وبعدها ابعت تانية.' : 'تعذر الإرسال دلوقتي. جرب بعد شوية.'; $$('#sg').disabled = false; }
   };
   setTimeout(() => $$('#sn').focus(), 50);
 }

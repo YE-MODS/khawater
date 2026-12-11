@@ -113,9 +113,12 @@ function route() {
         .catch(() => { $('#bd').innerHTML = '<div class="lockbox"><div class="lk">🔒</div><b>' + (MEMBER() ? 'خطتك لا تشمل الأقسام الحصرية' : ENDED() ? 'انتهى اشتراكك' : 'محتوى حصري للمشتركين') + '</b><p>' + (MEMBER() ? 'اطلب ترقية اشتراكك عشان تقرأ الخاطرة كاملة.' : ENDED() ? 'جدّد اشتراكك أو اكتب كود جديد عشان تكمل قراءة الأقسام الحصرية.' : 'اكتب كود الاشتراك عشان تقرأ الخاطرة كاملة.') + '</p><button class="btn pri" id="lkb">' + (ENDED() || MEMBER() ? 'كود جديد' : 'عندي كود') + '</button>' + ((ENDED() || MEMBER()) && waLink(SET) ? ' <a class="btn" href="' + esc(waLink(SET)) + '" target="_blank" rel="noopener">جدّد على واتساب</a>' : '') + '</div>'; $('#lkb').onclick = codeDialog; });
     }
     // مشاهدة واحدة لكل زائر لكل بوست في الجلسة الواحدة (تتصفر لما يقفل المتصفح)
+    // مشاهدة واحدة لكل جهاز لكل بوست (زي التطبيق): علامة دائمة في localStorage، مش لكل تاب
     const k = 'kv_' + p.id;
-    let seen = false; try { seen = !!sessionStorage.getItem(k); if (!seen) sessionStorage.setItem(k, '1'); } catch (e) {}
-    if (!seen) DB.hit(p.id).then(n => { VIEWS[p.id] = n; const e = $('#vc'); if (e) e.textContent = nAr(n); }).catch(() => { try { sessionStorage.removeItem(k); } catch (e) {} });
+    let seen = false;
+    try { seen = !!localStorage.getItem(k); if (!seen) localStorage.setItem(k, '1'); }
+    catch (e) { try { seen = !!sessionStorage.getItem(k); if (!seen) sessionStorage.setItem(k, '1'); } catch (e2) {} }
+    if (!seen) DB.hit(p.id).then(n => { VIEWS[p.id] = n; const e = $('#vc'); if (e) e.textContent = nAr(n); }).catch(() => {});
     const txt = () => readText(full);
     $('#cp').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(txt()) : Promise.reject()).then(() => toast('تم النسخ'), () => toast('تعذر النسخ')); };
     $('#sh').onclick = () => navigator.share ? navigator.share({ title: p.title, text: txt(), url: postUrl(p.id) }).catch(() => {}) : (navigator.clipboard && navigator.clipboard.writeText(postUrl(p.id)), toast('تم نسخ الرابط'));

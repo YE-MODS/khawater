@@ -80,6 +80,41 @@ function renderFooter(S) {
     row.parentElement.appendChild(ca);
   }
 }
+// ---------- أماكن إعلانات أدسنس (مخفية تمامًا لحد ما تتفعّل من الإعدادات) ----------
+function adsCfg() {
+  const S = window.SITE_SET || {};
+  const client = String(S.adsClient || '').trim();
+  const slots = { top: String(S.adsSlotTop || '').trim(), post: String(S.adsSlotPost || '').trim(), list: String(S.adsSlotList || '').trim(), bottom: String(S.adsSlotBottom || '').trim() };
+  return { ok: String(S.adsOn || '') === '1' && /^ca-pub-\d{10,}$/.test(client), client, slots };
+}
+function adsReady(key) {
+  const c = adsCfg();
+  if (!c.ok) return false;
+  return key ? /^\d{6,}$/.test(c.slots[key] || '') : true;
+}
+function adsLoad() {
+  const c = adsCfg();
+  if (!c.ok || document.getElementById('adsbygoogle-js')) return;
+  const sc = document.createElement('script');
+  sc.id = 'adsbygoogle-js'; sc.async = true; sc.crossOrigin = 'anonymous';
+  sc.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(c.client);
+  document.head.appendChild(sc);
+}
+function adSlotHtml(key) {
+  if (!adsReady(key)) return '';
+  const c = adsCfg();
+  return '<div class="ad-slot" data-ad="' + key + '" style="position:relative;margin:26px auto 6px;width:100%;max-width:720px;min-height:132px;overflow:hidden;text-align:center"><span style="position:absolute;top:0;inset-inline-start:4px;font-family:var(--f-ui);font-size:11px;color:var(--muted)">إعلان</span><ins class="adsbygoogle" data-kh-ad style="display:block;width:100%;min-height:110px" data-ad-client="' + esc(c.client) + '" data-ad-slot="' + esc(c.slots[key]) + '" data-ad-format="auto" data-full-width-responsive="true"></ins></div>';
+}
+function adsFill() {
+  if (!adsReady()) return;
+  adsLoad();
+  document.querySelectorAll('ins.adsbygoogle[data-kh-ad]').forEach((el) => {
+    if (el.dataset.khInit) return;
+    el.dataset.khInit = '1';
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+  });
+}
+
 // ---------- إشعار تحديث التطبيق (من الأدمن) ----------
 const safeUrl = (u) => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
 function noticeData(S) {

@@ -18,6 +18,8 @@ const get = async (p) => {
 const posts = (await get('posts')) || {}, cats = (await get('categories')) || {}, set = (await get('settings')) || {};
 if (typeof posts !== 'object' || Array.isArray(posts)) throw new Error('شكل البيانات غير متوقع');
 const siteName = (set.siteName || 'خواطر').toString();
+// قسم «من المستخدمين»: ليه صفحته الخاصة users/ (مش c/users/) عشان ميبقاش فيه نسختين من نفس القسم
+const USERS_ID = 'users', USERS_NAME = 'من المستخدمين';
 const fmt = (ms) => new Date(ms).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Africa/Cairo' });
 const iso = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 const paragraphs = (t) => String(t).split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -37,7 +39,7 @@ const wipe = (dir, keepNames) => {
   for (const d of fs.readdirSync(gen(dir), { withFileTypes: true })) if (d.isDirectory() && !keepNames.has(d.name)) fs.rmSync(path.join(gen(dir), d.name), { recursive: true, force: true });
 };
 const unlocked = list.filter((p) => p.locked !== true);
-const catList = Object.entries(cats).filter(([id, c]) => /^[A-Za-z0-9_-]{1,60}$/.test(id) && c && typeof c.name === 'string').map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.order || 0) - (b.order || 0));
+const catList = Object.entries(cats).filter(([id, c]) => /^[A-Za-z0-9_-]{1,60}$/.test(id) && id !== USERS_ID && c && typeof c.name === 'string').map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.order || 0) - (b.order || 0));
 wipe('p', new Set(list.map((p) => p.id)));
 wipe('c', new Set(catList.map((c) => c.id)));
 fs.writeFileSync(gen('p/.gitkeep'), '');
@@ -71,7 +73,7 @@ addUrl(SITE, list.length ? list[0].createdAt : Date.now());
 
 // البوستات
 for (const p of list) {
-  const cat = (cats[p.categoryId] || {}).name || '';
+  const cat = p.categoryId === USERS_ID ? USERS_NAME : ((cats[p.categoryId] || {}).name || '');
   const locked = p.locked === true, url = `${SITE}p/${p.id}/`;
   const img = /^https:\/\//.test(p.shareImg || '') ? p.shareImg : /^https:\/\//.test(p.cover || '') ? p.cover : SITE + 'og.png';
   const ld = locked ? '' : `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, inLanguage: 'ar', datePublished: new Date(p.createdAt).toISOString(), mainEntityOfPage: url, image: img, publisher: { '@type': 'Organization', name: siteName }, ...(p.author ? { author: { '@type': 'Person', name: String(p.author) } } : {}) }).replace(/</g, '\\u003c')}</script>`;
@@ -106,8 +108,8 @@ emit('latest', { title: `أحدث البوستات | ${siteName}`, desc: `أحد
 emit('top', { title: `الأكثر قراءة | ${siteName}`, desc: `الأكثر قراءة في ${siteName}`, noindex: true, pre: hero('الأكثر قراءة') });
 emit('fav', { title: `المفضلة | ${siteName}`, desc: `بوستاتك المفضلة في ${siteName}`, noindex: true, pre: hero('المفضلة') });
 
-// من المستخدمين: الخواطر اللي جت من القراء واتوافقت عليها (اسم صاحبها محفوظ في author)
-const fromUsers = unlocked.filter((p) => String(p.author || '').trim());
+// من المستخدمين: البوستات اللي في قسم users + الخواطر اللي جت من القراء (اسم صاحبها محفوظ في author)
+const fromUsers = unlocked.filter((p) => p.categoryId === USERS_ID || String(p.author || '').trim());
 emit('users', { title: `من المستخدمين | ${siteName}`, desc: `خواطر وصلت من قراء ${siteName}`, noindex: true, pre: hero('من المستخدمين') + links(fromUsers) });
 
 fs.writeFileSync(gen('sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n');

@@ -1,6 +1,22 @@
 let INBOX_ERR = '', SUBS_ERR = '', INBOX = [], SUBS = [], BLK = {}, SENT = {}, PCOUNT = null, CATS = [], PUB = [], DRF = [], SET = {}, VIEWS = {}, CODES = [], MEMB = {}, VIP = {}, PLANS = [], tab = 'posts', editing = null;
 const app = $('#app');
-const cname = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
+// قسم «من المستخدمين»: قسم حقيقي ثابت (id = users) بيتضاف لوحده أول مرة، وبيتختار من محرر البوست
+const USERS_ID = 'users', USERS_NAME = 'من المستخدمين';
+const isUsersCat = (id) => String(id == null ? '' : id) === USERS_ID;
+const cname = (id) => isUsersCat(id) ? USERS_NAME : ((CATS.find(c => c.id === id) || {}).name || 'بدون قسم');
+// لستة أقسام المحرر: بتضمن إن القسم المسجل فيه البوست موجود في اللستة حتى لو مش في قاعدة البيانات
+const catOptions = (sel) => {
+  const l = CATS.slice();
+  if (sel && !l.some(c => c.id === sel)) l.push({ id: sel, name: cname(sel) });
+  return l.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('');
+};
+// بيتشغّل مع كل تحميل: لو قسم «من المستخدمين» مش موجود في قاعدة البيانات بيتضاف من هنا لوحده
+async function ensureUsersCat() {
+  if (CATS.some(c => isUsersCat(c.id))) return;
+  const rec = { id: USERS_ID, name: USERS_NAME, order: Math.max(0, ...CATS.map(c => Number(c.order) || 0)) + 1 };
+  try { await DB.saveCategory(rec); } catch (e) {}
+  CATS = CATS.concat([rec]).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
 
 // ===== تشغيل الإرسال فورًا من زرار 🔔 =====
 // التوكن بيتخزن في المتصفح ده بس (localStorage). مبيتحطش في قاعدة البيانات ولا في الكود ولا بيتطبع في أي لوج.
@@ -17,6 +33,7 @@ async function ghDispatch() {
 }
 async function load() {
   [SET, CATS, PUB, DRF, VIEWS, CODES, MEMB, VIP, PLANS] = await Promise.all([DB.settings(), DB.categories(), DB.posts(), DB.drafts(), DB.views(), DB.codes(), DB.members(), DB.vipAll(), DB.plans()]);
+  await ensureUsersCat();
   INBOX_ERR = SUBS_ERR = '';
   [SENT, PCOUNT, INBOX, SUBS] = await Promise.all([DB.pushSent(), DB.pushCount(), DB.submissions(true).catch(e => { INBOX_ERR = String((e && e.message) || e); return []; }), DB.subscribers(true).catch(e => { SUBS_ERR = String((e && e.message) || e); return []; })]);
   try { BLK = await DB.blocked(); } catch (e) { BLK = {}; }
@@ -71,7 +88,7 @@ function vPosts() {
 function vEdit() {
   const p = editing || { id: DB.newId(), title: '', body: '', categoryId: (CATS[0] || {}).id || '', cover: '', createdAt: Date.now(), pub: 0 };
   $('#pane').innerHTML = `<div class="panel">
-  <div class="row2"><div><label>القسم</label><select id="c">${CATS.map(c => `<option value="${esc(c.id)}" ${c.id === p.categoryId ? 'selected' : ''}>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('')}</select></div>
+  <div class="row2"><div><label>القسم</label><select id="c">${catOptions(p.categoryId)}</select></div>
   <div><label>رابط صورة الغلاف (اختياري)</label><input id="v" dir="ltr" placeholder="https://..." value="${esc(p.cover && p.cover.indexOf('demo:') ? p.cover : '')}"></div></div>
   <label>صورة مشاركة مخصصة (اختياري، لو موجودة بتتستخدم بدل الصورة اللي بتتولد تلقائي)</label><input id="si" dir="ltr" placeholder="https://..." value="${esc(p.shareImg || '')}">
   <label>ملف صوتي للقراءة (اختياري، رابط mp3 أو m4a. لو فاضي الموقع بيقرا النص بصوت الجهاز)</label><input id="au" dir="ltr" placeholder="https://..." value="${esc(p.audio || '')}">
@@ -95,7 +112,7 @@ function vEdit() {
 }
 function vInbox() {
   // القسم بيتحدد هنا وقت الموافقة — مفيش قسم مقترح من صاحب الخاطرة
-  const catOpts = () => '<option value="">— اختار القسم —</option>' + CATS.map(c => `<option value="${esc(c.id)}">${c.exclusive ? '🔒 ' : ''}${esc(c.name)}</option>`).join('');
+  const catOpts = () => '<option value="">— اختار القسم —</option>' + catOptions('');
   // كشف التكرار: بنقارن النص من غير تشكيل ولا علامات ولا فروق بين الألف والهمزة والياء والتاء المربوطة
   const norm = (t) => String(t == null ? '' : t).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\u0600-\u06FFA-Za-z0-9]/g, '').toLowerCase();
   const pubNorm = PUB.concat(DRF).map(p => ({ title: p.title, n: norm(p.body) }));
@@ -118,7 +135,7 @@ function vInbox() {
     </div>`;
   };
   $('#pane').innerHTML = `<h3 style="font-family:var(--f-head);margin:6px 0 10px">خواطر وصلت من القراء (${nAr(INBOX.length)})</h3>
-    <p class="ui" style="font-size:13px;color:var(--muted);margin:0 0 12px">مفيش حاجة بتظهر على الموقع غير لما توافق. القسم بتختاره انت من اللستة اللي جنب كل خاطرة قبل الموافقة (مفيش قسم مقترح من صاحب الخاطرة)، وبعد الموافقة بتظهر في القسم ده وفي «من المستخدمين»، واسم صاحبها بيظهر تحتها.</p>` +
+    <p class="ui" style="font-size:13px;color:var(--muted);margin:0 0 12px">مفيش حاجة بتظهر على الموقع غير لما توافق. القسم بتختاره انت من اللستة اللي جنب كل خاطرة قبل الموافقة (مفيش قسم مقترح من صاحب الخاطرة)، وبعد الموافقة بتظهر في القسم ده وفي «من المستخدمين»، واسم صاحبها بيظهر تحتها. لو اخترت «من المستخدمين» بالذات، الخاطرة بتنزل في «من المستخدمين» بس ومش بتنزل في أي قسم تاني.</p>` +
     (INBOX_ERR ? `<div class="err" style="display:block">تعذر قراءة الواردة من قاعدة البيانات، فمش معناها إن مفيش خواطر. غالبا قواعد فايربيز (Rules) لسه القديمة: الصق ملف database.rules.json الجديد في Realtime Database ثم Rules واضغط Publish، وتأكد إنك داخل بحساب الأدمن.<br><bdi dir="ltr" style="font-size:12px">${esc(INBOX_ERR)}</bdi></div>` : '') +
     (INBOX.length ? INBOX.map(item).join('') : '<div class="empty">مفيش خواطر واردة.</div>') +
     `<h3 style="font-family:var(--f-head);margin:26px 0 10px">المشتركين بالإيميل (${nAr(SUBS.length)})</h3>
@@ -157,8 +174,11 @@ function vInbox() {
   };
 }
 function vCats() {
-  $('#pane').innerHTML = `<div class="panel"><div class="list" style="margin-top:16px">${CATS.map(c => `<div class="item"><div class="l"><b>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}${c.exclusive ? '<span class="badge">حصري للمشتركين</span>' : ''}</b><span class="m">الترتيب ${c.order} | ${PUB.filter(p => p.categoryId === c.id).length} منشور</span></div>
-  <div class="row2" style="flex:none"><button class="btn sm" data-k="${esc(c.id)}">${c.exclusive ? 'خليه عادي' : '🔒 خليه حصري'}</button><button class="btn sm" data-r="${esc(c.id)}">إعادة تسمية</button><button class="btn sm dng" data-x="${esc(c.id)}">حذف</button></div></div>`).join('')}</div>
+  const row = (c) => isUsersCat(c.id)
+    ? `<div class="item"><div class="l"><b>${esc(c.name)}<span class="badge pub">قسم ثابت</span></b><span class="m">الترتيب ${c.order} | ${PUB.filter(p => p.categoryId === c.id).length} منشور</span><br><span class="m">ده قسم «من المستخدمين» اللي في الموقع: أي بوست تحطه فيه بينزل فيه بس ومش في أي قسم تاني، ومينفعش يتمسح ولا يتغيّر اسمه.</span></div></div>`
+    : `<div class="item"><div class="l"><b>${c.exclusive ? '🔒 ' : ''}${esc(c.name)}${c.exclusive ? '<span class="badge">حصري للمشتركين</span>' : ''}</b><span class="m">الترتيب ${c.order} | ${PUB.filter(p => p.categoryId === c.id).length} منشور</span></div>
+  <div class="row2" style="flex:none"><button class="btn sm" data-k="${esc(c.id)}">${c.exclusive ? 'خليه عادي' : '🔒 خليه حصري'}</button><button class="btn sm" data-r="${esc(c.id)}">إعادة تسمية</button><button class="btn sm dng" data-x="${esc(c.id)}">حذف</button></div></div>`;
+  $('#pane').innerHTML = `<div class="panel"><div class="list" style="margin-top:16px">${CATS.map(row).join('')}</div>
   <label>قسم جديد</label><div class="row2"><input id="nc" maxlength="60" placeholder="مثال: رمضان"><button class="btn pri" id="add" style="flex:none">إضافة</button></div></div>`;
   $('#add').onclick = async () => {
     const n = $('#nc').value.trim(); if (!n) return;

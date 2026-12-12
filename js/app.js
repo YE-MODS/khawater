@@ -7,10 +7,16 @@ const MEMBER = () => !!(MP && MP.kind === 'member');
 function upsellHtml() { const w = waLink(SET); return `<p class="upsell">${MEMBER() ? 'حفظ البوست كصورة مش في خطة اشتراكك.' : 'حفظ البوست كصورة للمشتركين.'} ${w ? `<a href="${esc(w)}" target="_blank" rel="noopener">اطلب كود الاشتراك على واتساب</a>` : ''}${MEMBER() ? '' : ' <a id="upb" style="cursor:pointer">عندي كود</a>'}</p>`; }
 const ENDED = () => !!localStorage.getItem('khawater_code');
 const isEx = (id) => !!(CATS.find(c => c.id === id) || {}).exclusive;
-const catName = (id) => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
-// «من المستخدمين»: الخواطر اللي جت من القراء (submissions) واتوافقت عليها.
-// وقت الموافقة بنسجّل اسم صاحب الخاطرة في author، فالبوست اللي عليه author = خاطرة من قارئ.
-const fromUsers = (p) => !!String((p && p.author) || '').trim();
+// «من المستخدمين» بقى قسم حقيقي في قاعدة البيانات (id = users) وبيختاره من محرر البوست في لوحة الأدمن،
+// وكمان أي خاطرة قارئ عليها author بتفضل تظهر فيه زي الأول (الفلتر القديم شغال).
+// الشيب بتاعه ثابت تحت في الأول، فمش بيتكرر جوه شريط الأقسام.
+const USERS_ID = 'users', USERS_NAME = 'من المستخدمين';
+const isUsersCat = (id) => String(id == null ? '' : id) === USERS_ID;
+const catName = (id) => isUsersCat(id) ? USERS_NAME : ((CATS.find(c => c.id === id) || {}).name || 'بدون قسم');
+// رابط القسم: «من المستخدمين» ليه صفحته الخاصة /users/ مش /c/users/
+const catHref = (id) => isUsersCat(id) ? '#/users' : '#/c/' + id;
+// بوستات «من المستخدمين»: أي بوست في قسم users + أي خاطرة قارئ عليها author
+const fromUsers = (p) => !!p && (isUsersCat(p.categoryId) || !!String(p.author || '').trim());
 const userPosts = () => POSTS.filter(fromUsers);
 function card(p) {
   const ex = shownBody(p.title, p.body).replace(/\s+/g, ' ').slice(0, 160);
@@ -43,7 +49,7 @@ function adsDecorate() {
 function chips(active) {
   const ch = (k, href, txt) => `<a class="chip ${active === k ? 'on' : ''}" href="${esc(L(href))}">${txt}</a>`;
   $('#chips').innerHTML = `<a class="chip ${!active ? 'on' : ''}" href="${L('#/')}">الكل</a>` + ch('latest', '#/latest', 'أحدث') + ch('top', '#/top', 'الأكثر قراءة') + ch('users', '#/users', 'من المستخدمين') +
-    CATS.map(c => ch(c.id, '#/c/' + c.id, (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
+    CATS.filter(c => !isUsersCat(c.id)).map(c => ch(c.id, '#/c/' + c.id, (c.exclusive ? '🔒 ' : '') + esc(c.name) + `<span class="cn">${nAr(catCount(c.id))}</span>`)).join('') +
     ch('fav', '#/fav', '♥ المفضلة') + ch('about', '#/about', 'من نحن');
 }
 // بوستات مشابهة: ٣ من نفس القسم (الأحدث أولا)، ولو أقل من ٣ نكمل بأحدث بوستات الموقع
@@ -99,12 +105,14 @@ function relatedHtml(p) {
 function route() {
   const h = curRoute();
   let [t, id] = h.split('/'); try { if (id) id = decodeURIComponent(id); } catch (e) {}
+  // /c/users/ هو نفس صفحة /users/، بنحوّله عشان القسم يبقى ليه رابط واحد بس
+  if (t === 'c' && isUsersCat(id)) { t = 'users'; id = undefined; try { history.replaceState(null, '', urlFor('users')); } catch (e) {} }
   const app = $('#app'); window.scrollTo(0, 0); stopListen();
   if (t === 'p') {
     const p = POSTS.find(x => x.id === id); chips(p && p.categoryId);
     if (!p) { app.innerHTML = '<div class="empty">المنشور غير موجود.<br><a class="back" href="' + esc(L('#/')) + '">← الرئيسية</a></div>'; return; }
     document.title = p.title + ' | ' + SET.siteName;
-    app.innerHTML = `<article class="post"><a class="back" href="${esc(L('#/c/' + p.categoryId))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1>${p.author ? `<div class="by" style="font-family:var(--f-ui);font-size:14px;color:var(--muted);margin:2px 0 0">✍ بقلم <b style="color:var(--accent);font-weight:500">${esc(p.author)}</b></div>` : ''}<div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : adAfterFirst(paragraphs(shownBody(p.title, p.body)), 'post')}</div>
+    app.innerHTML = `<article class="post"><a class="back" href="${esc(L(catHref(p.categoryId)))}">← ${esc(catName(p.categoryId))}</a>${coverHtml(p.cover)}<span class="tag">${esc(catName(p.categoryId))} | <bdi>${fmtDate(p.createdAt)}</bdi> | <bdi><span id="vc">${nAr(VIEWS[p.id])}</span> مشاهدة</bdi></span><h1>${esc(p.title)}</h1>${p.author ? `<div class="by" style="font-family:var(--f-ui);font-size:14px;color:var(--muted);margin:2px 0 0">✍ بقلم <b style="color:var(--accent);font-weight:500">${esc(p.author)}</b></div>` : ''}<div class="orn">✦ ✦ ✦</div><div class="body" id="bd">${p.locked ? '<p class="ui" style="color:var(--muted)">...</p>' : adAfterFirst(paragraphs(shownBody(p.title, p.body)), 'post')}</div>
     <div class="actions"><button class="btn pri" id="cp">نسخ النص</button>${PERMS.download ? '<button class="btn" id="im">حفظ كصورة</button>' : ''}<button class="btn" id="sh">مشاركة الرابط</button><button class="btn" id="ls">🔊 استمع</button><button class="btn" id="fv">${isFav(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button></div>${PERMS.download ? '' : upsellHtml()}${sponsorHtml(SET)}</article>${relatedHtml(p)}`;
     let full = p;
     listenInit($('#ls'), () => readText(full), () => full.audio || (DB.vipAudio || {})[p.id] || (full.locked ? '' : genAudioUrl(p.id, readText(full))), p.id);

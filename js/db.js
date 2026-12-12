@@ -265,7 +265,8 @@
       await write('subscribers/' + email.replace(/\./g, ','), { e: email, t: Date.now() });
     },
     async subscribers(strict) { try { return toList(await read('subscribers')).sort((a, b) => b.t - a.t); } catch (e) { if (strict) throw e; return []; } },
-    async deleteCategory(id) { await write('categories/' + id, null); },
+    // قسم «من المستخدمين» ثابت: مينفعش يتمسح من أي مكان
+    async deleteCategory(id) { if (String(id) === 'users') return; await write('categories/' + id, null); },
     saveSettings: writeSettings,
     resetDemo() { localStorage.removeItem(LS); },
     // الدخول

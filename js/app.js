@@ -1,3 +1,5 @@
+// رابط تحميل التطبيق: بيتقرا من إعدادات الموقع (downloadUrl)، وده الرابط الاحتياطي لو الخانة فاضية.
+const DOWNLOAD_FALLBACK = 'app/khawater.apk';
 let CATS = [], POSTS = [], SET = {}, VIEWS = {}, MP = null, PERMS = { vip: false, noWatermark: false, noSignature: false, download: true, subName: false };
 // المفضلة: محفوظة على الجهاز بس
 const favs = () => { try { return JSON.parse(localStorage.getItem('khawater_favs')) || []; } catch (e) { return []; } };
@@ -102,6 +104,43 @@ function relatedHtml(p) {
   if (r.length < 3) r = r.concat(POSTS.filter(x => x.id !== p.id && !r.includes(x)).slice(0, 3 - r.length));
   return r.length ? `<section class="rel"><h2>اقرأ كمان</h2><div class="grid">${r.map(card).join('')}</div></section>` : '';
 }
+// ---------- تطبيق خواطر: شريط التحميل وقسم التحميل ----------
+function dlHref() {
+  const u = String((SET && SET.downloadUrl) || '').trim() || DOWNLOAD_FALLBACK;
+  try { return new URL(u, location.href).href; } catch (e) { return u; }
+}
+function dlStyles() {
+  if (document.getElementById('dl-css')) return;
+  const st = document.createElement('style');
+  st.id = 'dl-css';
+  st.textContent = [
+    '.dlbar{background:#1F5C4D;color:#F8F2E6;font-family:var(--f-ui);padding:10px 0}',
+    '.dlbar .wrap{display:flex;align-items:center;gap:10px}',
+    '.dlbar-tile{flex:none;width:30px;height:30px;border-radius:8px;background:#F8F2E6;display:flex;align-items:center;justify-content:center}',
+    '.dlbar-ic{width:24px;height:24px;display:block;border-radius:6px}',
+    '.dlbar-t{flex:1;font-size:12.5px;line-height:1.55}',
+    '.dlbar-btn{flex:none;background:#F8F2E6;color:#1F5C4D;border:0;border-radius:9px;padding:7px 14px;font-family:var(--f-ui);font-size:12.5px;font-weight:600;text-decoration:none}',
+    '.dlbar-x{flex:none;background:none;border:0;color:#F8F2E6;font-size:14px;opacity:.8;padding:2px 4px;cursor:pointer;line-height:1}',
+    '.dl{max-width:720px;margin:30px auto 8px;padding:26px 20px 22px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:center}',
+    '.dl h2{font-family:var(--f-head);font-size:28px;line-height:1.5;margin:0 0 6px;color:var(--accent)}',
+    '.dl p{font-family:var(--f-ui);font-size:13.5px;color:var(--muted);margin:0 0 18px;line-height:1.9}',
+    '.dl-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}',
+    '.dl-btn{display:inline-block;font-family:var(--f-ui);font-size:15px;padding:12px 30px;border-radius:12px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:600}',
+    '.dl-note{display:block;margin-top:12px;font-family:var(--f-ui);font-size:11.5px;color:var(--muted)}'
+  ].join('');
+  document.head.appendChild(st);
+}
+function dlIconUrl() {
+  try { return new URL('img/icon.svg', location.href).href; } catch (e) { return 'img/icon.svg'; }
+}
+function dlBarHtml() {
+  if (!/Android/i.test(navigator.userAgent) || /iPhone|iPad|iPod/i.test(navigator.userAgent)) return '';
+  try { if (localStorage.getItem('khawater_dlbar') === '1') return ''; } catch (e) {}
+  return '<div class="dlbar"><div class="wrap"><span class="dlbar-tile"><img class="dlbar-ic" src="' + dlIconUrl() + '" alt=""></span><span class="dlbar-t">تطبيق خواطر بقى على أندرويد</span><a class="dlbar-btn" href="' + esc(dlHref()) + '">تحميل</a><button class="dlbar-x" type="button" aria-label="إغلاق">✕</button></div></div>';
+}
+function dlSectionHtml() {
+  return '<section class="dl"><h2>حمّل تطبيق خواطر</h2><p>كل الخواطر في جيبك، وإشعار أول ما تنزل خاطرة جديدة.<br>قراءة مريحة، ومفضلة محفوظة على جهازك.</p><div class="dl-row"><a class="dl-btn" href="' + esc(dlHref()) + '">تحميل التطبيق</a></div><span class="dl-note">أندرويد · مجاني</span></section>';
+}
 function route() {
   const h = curRoute();
   let [t, id] = h.split('/'); try { if (id) id = decodeURIComponent(id); } catch (e) {}
@@ -154,8 +193,12 @@ function route() {
   const cid = t === 'c' ? id : null; chips(cid); document.title = cid ? catName(cid) + ' | ' + SET.siteName : SET.siteName;
   const list = cid ? POSTS.filter(p => p.categoryId === cid) : POSTS;
   const head = cid ? `<h1>${esc(catName(cid))}</h1><p>${nAr(catCount(cid))} منشور</p>` : `<h1>${esc(SET.tagline || SET.siteName)}</h1>`;
-  app.innerHTML = `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` +
-    sponsorHtml(SET) + (list.length ? `${gridWithAds(list)}` : '<div class="empty">لا توجد منشورات في هذا القسم بعد.</div>');
+  const isHome = !cid;
+  if (isHome) dlStyles();
+  app.innerHTML = (isHome ? dlBarHtml() : '') + `<section class="hero">${head}<div class="orn">✦ ✦ ✦</div></section>` +
+    sponsorHtml(SET) + (list.length ? `${gridWithAds(list)}` : '<div class="empty">لا توجد منشورات في هذا القسم بعد.</div>') + (isHome ? dlSectionHtml() : '');
+  const dlx = app.querySelector('.dlbar-x');
+  if (dlx) dlx.onclick = () => { try { localStorage.setItem('khawater_dlbar', '1'); } catch (e) {} const b = app.querySelector('.dlbar'); if (b) b.remove(); };
 }
 (async function () {
   $('#themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
